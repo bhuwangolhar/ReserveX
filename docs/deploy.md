@@ -15,9 +15,9 @@ Pull request, then CI, then squash merge to `main`. Render deploys after CI pass
 ## First-time setup
 
 1. **Neon:** project on PostgreSQL 18. Create database `reservex` owned by `neondb_owner`. Run `scripts/neon-init.sql` on it. Copy two connection strings for database `reservex`: pooled with role `reservex_app`, and direct (pooling off) with role `neondb_owner`.
-2. **Render:** web service from this repository, runtime Docker, Dockerfile path `apps/api/Dockerfile`, build context `.`, instance Free, health check path `/api/health`, auto-deploy "After CI Checks Pass". Add the variables below. Add custom domain `api-reservex.bhuvangolhar.space`.
+2. **Render:** web service from this repository, runtime Docker, Dockerfile path `apps/api/Dockerfile`, build context `.`, instance Free, health check path `/api/health`, auto-deploy "After CI Checks Pass". Add the variables below. Add custom domain `api.reservex.bhuvangolhar.space`.
 3. **Vercel:** import the repository with root directory `apps/web`. Add domain `reservex.bhuvangolhar.space`.
-4. **Hostinger DNS:** CNAME `api-reservex` and CNAME `reservex`, each pointing to the exact target Render and Vercel show for that domain.
+4. **Hostinger DNS:** CNAME `api.reservex` and CNAME `reservex`, each pointing to the exact target Render and Vercel show for that domain.
 5. **TRUST_PROXY:** start with 1, call `/api/ready` through the web domain, read `forwardedHops` in the Render logs, and set that number.
 6. **Check:** `./scripts/smoke-deployed.ps1`. The seeded value check needs one seed run against Neon:
 
@@ -37,8 +37,24 @@ Pull request, then CI, then squash merge to `main`. Render deploys after CI pass
 | DATABASE_DIRECT_URL    | direct string, role `neondb_owner` (secret) |
 | DB_POOL_MAX            | 5                                           |
 | RUN_MIGRATIONS_ON_BOOT | true                                        |
+| REDIS_URL              | internal Key Value URL (secret)             |
+| RUN_WORKER_IN_API      | true                                        |
+| PAYMENT_PROVIDER       | fake                                        |
+| EMAIL_PROVIDER         | fake (Render free blocks SMTP)              |
 
 Render provides `PORT`. Vercel needs no variables.
+
+## Redis (Render Key Value)
+
+1. Render: New, Key Value, instance Free, **same region as the API**, maxmemory policy `noeviction`.
+2. Copy the **internal** URL into `REDIS_URL` on the web service and set `RUN_WORKER_IN_API` to `true`.
+3. Deploy, then open `/api/ready`: it lists `"redis":"ok"`.
+
+The free instance does not persist data and a workspace gets only one. Losing it must not lose correctness: Postgres is the source of truth. Without `REDIS_URL` the API runs jobs on in-process timers.
+
+## Migrations
+
+Keep `RUN_MIGRATIONS_ON_BOOT=true`: nothing else applies migrations on deploy.
 
 ## Rollback
 

@@ -1,6 +1,6 @@
 param(
   [string]$WebUrl = 'https://reservex.bhuvangolhar.space',
-  [string]$ApiUrl = 'https://api-reservex.bhuvangolhar.space',
+  [string]$ApiUrl = 'https://api.reservex.bhuvangolhar.space',
   [int]$WakeTimeoutSeconds = 150
 )
 

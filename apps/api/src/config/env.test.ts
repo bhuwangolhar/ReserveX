@@ -16,6 +16,11 @@ describe('parseEnv', () => {
       DATABASE_DIRECT_URL: DATABASE_URL,
       DB_POOL_MAX: 5,
       RUN_MIGRATIONS_ON_BOOT: false,
+      RUN_WORKER_IN_API: false,
+      PAYMENT_PROVIDER: 'fake',
+      EMAIL_PROVIDER: 'fake',
+      SMTP_PORT: 1025,
+      EMAIL_FROM: 'ReserveX <tickets@reservex.local>',
     });
   });
 
@@ -66,6 +71,21 @@ describe('parseEnv', () => {
     expect(parse({ RUN_MIGRATIONS_ON_BOOT: 'false' }).RUN_MIGRATIONS_ON_BOOT).toBe(false);
     expect(parse({ RUN_MIGRATIONS_ON_BOOT: 'true' }).RUN_MIGRATIONS_ON_BOOT).toBe(true);
     expect(() => parse({ RUN_MIGRATIONS_ON_BOOT: 'yes' })).toThrow(/RUN_MIGRATIONS_ON_BOOT/);
+  });
+
+  it('treats an empty REDIS_URL as unset and rejects other protocols', () => {
+    expect(parse({ REDIS_URL: '' }).REDIS_URL).toBeUndefined();
+    expect(parse({ REDIS_URL: 'redis://localhost:6379' }).REDIS_URL).toBe('redis://localhost:6379');
+    expect(() => parse({ REDIS_URL: 'http://localhost' })).toThrow(/REDIS_URL/);
+  });
+
+  it('requires SMTP_HOST only for the smtp sender', () => {
+    expect(() => parse({ EMAIL_PROVIDER: 'smtp' })).toThrow(/SMTP_HOST/);
+    expect(parse({ EMAIL_PROVIDER: 'smtp', SMTP_HOST: 'localhost' }).SMTP_HOST).toBe('localhost');
+  });
+
+  it('rejects a payment provider that does not exist yet', () => {
+    expect(() => parse({ PAYMENT_PROVIDER: 'razorpay' })).toThrow(/PAYMENT_PROVIDER/);
   });
 
   it('limits the pool size', () => {

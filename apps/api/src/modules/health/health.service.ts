@@ -1,4 +1,5 @@
 import type { Logger } from 'pino';
+import { withTimeout } from '../../common/with-timeout';
 
 export interface ReadinessCheck {
   name: string;
@@ -18,18 +19,6 @@ export interface HealthServiceOptions {
   checkTimeoutMs?: number;
 }
 
-function withTimeout(promise: Promise<void>, ms: number): Promise<void> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`Readiness check timed out after ${String(ms)} ms`));
-    }, ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => {
-    clearTimeout(timer);
-  });
-}
-
 export function createHealthService(options: HealthServiceOptions) {
   const { readinessChecks, logger, checkTimeoutMs = 2000 } = options;
 
@@ -42,7 +31,11 @@ export function createHealthService(options: HealthServiceOptions) {
       const results = await Promise.all(
         readinessChecks.map(async ({ name, check }) => {
           try {
-            await withTimeout(check(), checkTimeoutMs);
+            await withTimeout(
+              check(),
+              checkTimeoutMs,
+              `Readiness check timed out after ${String(checkTimeoutMs)} ms`,
+            );
             return [name, 'ok'] as const;
           } catch (err) {
             logger.warn({ check: name, err }, 'Readiness check failed');
