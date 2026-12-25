@@ -55,19 +55,19 @@ Assert-That ((($ready.Content | ConvertFrom-Json).status) -eq 'ready') 'web prox
 Assert-That ((Get-StatusCode "$WebUrl/api/nope") -eq 404) 'unknown API route returns 404 through web'
 
 $page = Invoke-WebRequest -UseBasicParsing -Uri $WebUrl
-Assert-That ($page.StatusCode -eq 200 -and $page.Content -match 'WorkHub') 'web serves the HTML page'
+Assert-That ($page.StatusCode -eq 200 -and $page.Content -match 'ReserveX') 'web serves the HTML page'
 Assert-That ($page.Headers['X-Content-Type-Options'] -eq 'nosniff') 'web sets security headers'
 
 $spa = Invoke-WebRequest -UseBasicParsing -Uri "$WebUrl/members"
-Assert-That ($spa.StatusCode -eq 200 -and $spa.Content -match 'WorkHub') 'web falls back to index.html for client routes'
+Assert-That ($spa.StatusCode -eq 200 -and $spa.Content -match 'ReserveX') 'web falls back to index.html for client routes'
 
 foreach ($service in 'api', 'web') {
   $uid = (docker compose exec -T $service id -u | Out-String).Trim()
   Assert-That ($uid -ne '0') "$service container runs as non-root (uid $uid)"
 }
 
-$pgUser = Get-EnvValue 'POSTGRES_USER' 'work-hub'
-$pgDb = Get-EnvValue 'POSTGRES_DB' 'work-hub'
+$pgUser = Get-EnvValue 'POSTGRES_USER' 'reservex'
+$pgDb = Get-EnvValue 'POSTGRES_DB' 'reservex'
 $pgVersion = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc 'show server_version' | Out-String).Trim()
 Assert-That ($pgVersion -like '18.*') "postgres runs version 18 ($pgVersion)"
 $pgData = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc 'show data_directory' | Out-String).Trim()
@@ -76,8 +76,8 @@ Assert-That ($pgData -eq '/var/lib/postgresql/18/docker') "postgres data directo
 $readyBody = $ready.Content | ConvertFrom-Json
 Assert-That ($readyBody.checks.database -eq 'ok') 'readiness includes a passing database check'
 
-$migrations = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc 'select count(*) from drizzle.__drizzle_migrations' | Out-String).Trim()
-Assert-That ([int]$migrations -ge 2) "migrations are applied ($migrations)"
+$migrations = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc 'select count(*) from _prisma_migrations where finished_at is not null' | Out-String).Trim()
+Assert-That ([int]$migrations -ge 1) "migrations are applied ($migrations)"
 
 docker compose exec -T api node dist/seed.js | Out-Null
 Assert-That ($LASTEXITCODE -eq 0) 'seed runs inside the api container'

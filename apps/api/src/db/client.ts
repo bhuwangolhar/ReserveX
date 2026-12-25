@@ -1,6 +1,7 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import type { Logger } from 'pino';
+import { PrismaClient } from '../generated/prisma/client';
 
 export interface PoolOptions {
   connectionString: string;
@@ -22,8 +23,9 @@ export function createPool({ connectionString, max, logger }: PoolOptions): Pool
   return pool;
 }
 
-export function createDb(pool: Pool) {
-  return drizzle({ client: pool, casing: 'snake_case' });
+/** Prisma borrows connections from our pool, so one limit covers ORM queries and readiness. */
+export function createDb(pool: Pool): PrismaClient {
+  return new PrismaClient({ adapter: new PrismaPg(pool) });
 }
 
-export type Database = ReturnType<typeof createDb>;
+export type Database = PrismaClient;

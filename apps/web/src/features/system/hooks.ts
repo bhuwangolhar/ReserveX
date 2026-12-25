@@ -1,4 +1,4 @@
-import type { MetadataKey } from '@workhub/shared';
+import type { MetadataKey } from '@reservex/shared';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMetadata } from './api';
 

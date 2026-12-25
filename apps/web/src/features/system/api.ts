@@ -1,4 +1,4 @@
-import { systemMetadataSchema, type MetadataKey } from '@workhub/shared';
+import { systemMetadataSchema, type MetadataKey } from '@reservex/shared';
 import { api } from '@/lib/api';
 
 export function fetchMetadata(key: MetadataKey, signal: AbortSignal) {

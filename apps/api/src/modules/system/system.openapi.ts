@@ -4,7 +4,7 @@ import {
   metadataParamsSchema,
   metadataQuerySchema,
   systemMetadataSchema,
-} from '@workhub/shared';
+} from '@reservex/shared';
 import { jsonContent } from '../../common/openapi/json-content';
 
 export function registerSystemPaths(registry: OpenAPIRegistry): void {

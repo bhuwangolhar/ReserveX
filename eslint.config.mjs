@@ -7,6 +7,7 @@ export default defineConfig(
   globalIgnores([
     '**/node_modules/**',
     '**/dist/**',
+    '**/src/generated/**',
     '**/coverage/**',
     '.husky/_/**',
     'apps/web/src/components/ui/**',

@@ -1,4 +1,4 @@
-import type { HealthResponse, ReadinessResponse } from '@workhub/shared';
+import type { HealthResponse, ReadinessResponse } from '@reservex/shared';
 import type { Request, Response } from 'express';
 import type { HealthService } from './health.service';
 

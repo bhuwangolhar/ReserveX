@@ -2,9 +2,9 @@
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|workhub.bhuvangolhar.space| V[Vercel: static web]
+  B[Browser] -->|reservex.bhuvangolhar.space| V[Vercel: static web]
   V -->|/api/* rewrite| R[Render: API container]
-  R -->|pooled, workhub_app| N[(Neon Postgres 18)]
+  R -->|pooled, reservex_app| N[(Neon Postgres 18)]
   R -->|direct, owner, boot migrations| N
 ```
 
@@ -12,15 +12,28 @@ flowchart LR
 
 Pull request, then CI, then squash merge to `main`. Render deploys after CI passes; Vercel deploys on the push.
 
+## First-time setup
+
+1. **Neon:** project on PostgreSQL 18. Create database `reservex` owned by `neondb_owner`. Run `scripts/neon-init.sql` on it. Copy two connection strings for database `reservex`: pooled with role `reservex_app`, and direct (pooling off) with role `neondb_owner`.
+2. **Render:** web service from this repository, runtime Docker, Dockerfile path `apps/api/Dockerfile`, build context `.`, instance Free, health check path `/api/health`, auto-deploy "After CI Checks Pass". Add the variables below. Add custom domain `api-reservex.bhuvangolhar.space`.
+3. **Vercel:** import the repository with root directory `apps/web`. Add domain `reservex.bhuvangolhar.space`.
+4. **Hostinger DNS:** CNAME `api-reservex` and CNAME `reservex`, each pointing to the exact target Render and Vercel show for that domain.
+5. **TRUST_PROXY:** start with 1, call `/api/ready` through the web domain, read `forwardedHops` in the Render logs, and set that number.
+6. **Check:** `./scripts/smoke-deployed.ps1`. The seeded value check needs one seed run against Neon:
+
+       $env:DATABASE_URL = Read-Host 'Neon direct owner string'
+       npm run db:seed
+       Remove-Item Env:DATABASE_URL
+
 ## Environment (Render)
 
 | Variable               | Value                                       |
 | ---------------------- | ------------------------------------------- |
 | NODE_ENV               | production                                  |
 | LOG_LEVEL              | info                                        |
-| CORS_ORIGINS           | https://workhub.bhuvangolhar.space          |
+| CORS_ORIGINS           | https://reservex.bhuvangolhar.space         |
 | TRUST_PROXY            | measured `forwardedHops`                    |
-| DATABASE_URL           | pooled string, role `workhub_app` (secret)  |
+| DATABASE_URL           | pooled string, role `reservex_app` (secret) |
 | DATABASE_DIRECT_URL    | direct string, role `neondb_owner` (secret) |
 | DB_POOL_MAX            | 5                                           |
 | RUN_MIGRATIONS_ON_BOOT | true                                        |
@@ -31,13 +44,13 @@ Render provides `PORT`. Vercel needs no variables.
 
 - **API:** Render, service, Events, roll back to an earlier deploy. Afterwards check that auto-deploy is still on.
 - **Web:** Vercel, project, Instant Rollback. Promote the latest deployment again once fixed.
-- **Database:** migrations only move forward. Keep them backward compatible (add first, remove in a later release) so older code still runs.
+- **Database:** migrations only move forward (manual scripts are in `apps/api/prisma/down/`). Keep them backward compatible (add first, remove in a later release) so older code still runs.
 
 ## Backup (manual)
 
     New-Item -ItemType Directory -Force -Path backups | Out-Null
     $url = Read-Host 'Neon direct owner string, as shown by Neon'
-    docker run --rm -v "${PWD}\backups:/backup" postgres:18.7 pg_dump --format=custom --file=/backup/workhub.dump $url
+    docker run --rm -v "${PWD}\backups:/backup" postgres:18.7 pg_dump --format=custom --file=/backup/reservex.dump $url
 
 ## Keep-alive plan (built in Step 35)
 

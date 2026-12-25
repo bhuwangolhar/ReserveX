@@ -1,5 +1,5 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
-import { healthResponseSchema, readinessResponseSchema } from '@workhub/shared';
+import { healthResponseSchema, readinessResponseSchema } from '@reservex/shared';
 import { jsonContent } from '../../common/openapi/json-content';
 
 export function registerHealthPaths(registry: OpenAPIRegistry): void {

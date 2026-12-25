@@ -1,0 +1,23 @@
+// Every model and field is mapped explicitly: Prisma has no automatic snake_case mapping.
+// CHECK constraints and triggers live only in the migration SQL.
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  runtime      = "nodejs"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model AppMetadata {
+  key   String @id(map: "pk_app_metadata") @map("key")
+  value String @map("value")
+  // The database clock sets timestamps, never the Node process. transaction_timestamp() is now()
+  // under another name: writing dbgenerated("now()") makes `migrate diff` report a change forever.
+  createdAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("app_metadata")
+}

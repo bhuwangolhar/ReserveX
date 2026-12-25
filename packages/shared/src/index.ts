@@ -1,4 +1,4 @@
-export const PROJECT_SLUG = 'workhub';
+export const PROJECT_SLUG = 'reservex';
 
 export * from './error-codes';
 export * from './contracts/error';

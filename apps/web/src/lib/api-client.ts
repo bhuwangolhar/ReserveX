@@ -1,4 +1,4 @@
-import { errorResponseSchema, PROJECT_SLUG } from '@workhub/shared';
+import { errorResponseSchema, PROJECT_SLUG } from '@reservex/shared';
 import type { z } from 'zod';
 
 interface ApiErrorOptions {

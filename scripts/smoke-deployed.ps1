@@ -1,6 +1,6 @@
 param(
-  [string]$WebUrl = 'https://workhub.bhuvangolhar.space',
-  [string]$ApiUrl = 'https://api.workhub.bhuvangolhar.space',
+  [string]$WebUrl = 'https://reservex.bhuvangolhar.space',
+  [string]$ApiUrl = 'https://api-reservex.bhuvangolhar.space',
   [int]$WakeTimeoutSeconds = 150
 )
 
@@ -47,12 +47,12 @@ Assert-That (Wait-ForContent "$ApiUrl/api/health" '"status":"ok"') 'API health o
 Assert-That (Wait-ForContent "$WebUrl/api/ready" '"database":"ok"') 'database is reachable'
 
 $page = Get-Page $WebUrl
-Assert-That ($page -and $page.Content -match 'WorkHub') 'web root serves the app'
+Assert-That ($page -and $page.Content -match 'ReserveX') 'web root serves the app'
 Assert-That ($page -and $page.Headers['Content-Security-Policy'] -match "default-src 'self'") 'CSP header is set'
 Assert-That ($page -and $page.Headers['X-Content-Type-Options'] -eq 'nosniff') 'nosniff header is set'
 
 $spa = Get-Page "$WebUrl/login"
-Assert-That ($spa -and $spa.Content -match 'WorkHub') 'client routes fall back to index.html'
+Assert-That ($spa -and $spa.Content -match 'ReserveX') 'client routes fall back to index.html'
 
 $docs = Get-Page "$WebUrl/api/docs/"
 Assert-That ($docs -and $docs.Content -match 'swagger-ui') 'Swagger UI works through the rewrite'

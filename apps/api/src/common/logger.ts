@@ -8,7 +8,7 @@ export function createLogger(
   return pino(
     {
       level: env.LOG_LEVEL,
-      base: { service: 'workhub-api', env: env.NODE_ENV },
+      base: { service: 'reservex-api', env: env.NODE_ENV },
       timestamp: pino.stdTimeFunctions.isoTime,
       redact: {
         paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],

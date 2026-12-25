@@ -15,11 +15,6 @@ updates:
       # Majors are deliberate decisions (React Router 7, TypeScript 6 and so on).
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
-      # Below 1.0, a minor release can break.
-      - dependency-name: drizzle-orm
-        update-types: ['version-update:semver-minor']
-      - dependency-name: drizzle-kit
-        update-types: ['version-update:semver-minor']
 
   - package-ecosystem: github-actions
     directory: /
