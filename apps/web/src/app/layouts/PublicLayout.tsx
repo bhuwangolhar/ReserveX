@@ -8,7 +8,7 @@ export function PublicLayout() {
       </a>
       <header className="border-b">
         <nav aria-label="Primary" className="mx-auto flex max-w-3xl items-center gap-4 p-4">
-          <span className="font-semibold">WorkHub</span>
+          <span className="font-semibold">ReserveX</span>
           <NavLink to="/" end>
             Status
           </NavLink>

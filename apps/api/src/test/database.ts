@@ -14,7 +14,7 @@ export function createTestDatabase() {
     db: createDb(pool),
     async reset(): Promise<void> {
       const { rows } = await pool.query<{ tablename: string }>(
-        "select tablename from pg_tables where schemaname = 'public'",
+        "select tablename from pg_tables where schemaname = 'public' and tablename <> '_prisma_migrations'",
       );
       if (rows.length === 0) return;
       const tables = rows.map((row) => `"${row.tablename}"`).join(', ');

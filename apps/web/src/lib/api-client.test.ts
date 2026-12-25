@@ -45,7 +45,7 @@ describe('api client', () => {
   it('adds the CSRF header on writes', async () => {
     const { client, calls } = setup(() => json(200, { ok: true }));
     await client.request('/x', { schema, method: 'POST', body: { a: 1 } });
-    expect(calls[0]?.headers.get('X-Requested-With')).toBe('workhub-web');
+    expect(calls[0]?.headers.get('X-Requested-With')).toBe('reservex-web');
     expect(calls[0]?.init.body).toBe('{"a":1}');
   });
 

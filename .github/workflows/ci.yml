@@ -24,19 +24,19 @@ jobs:
       postgres:
         image: postgres:18.7
         env:
-          POSTGRES_USER: work-hub
-          POSTGRES_PASSWORD: work-hub-ci-only
-          POSTGRES_DB: work-hub
+          POSTGRES_USER: reservex
+          POSTGRES_PASSWORD: reservex-ci-only
+          POSTGRES_DB: reservex
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U work-hub -d work-hub"
+          --health-cmd "pg_isready -U reservex -d reservex"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
     env:
       # A throwaway database that exists only for this job, so this is not a secret.
-      TEST_DATABASE_URL: postgresql://work-hub:work-hub-ci-only@localhost:5432/workhub-test
+      TEST_DATABASE_URL: postgresql://reservex:reservex-ci-only@localhost:5432/reservex_test
     steps:
       - name: Check out
         uses: actions/checkout@v7.0.1
@@ -61,19 +61,15 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Check migrations match the schema
-        run: |
-          if compgen -G "apps/api/src/modules/**/*.schema.ts" > /dev/null; then npm run db:generate; fi
-
-          changes="$(git status --porcelain -- apps/api/src/db/migrations)"
-          if [ -n "$changes" ]; then
-            echo "$changes"
-            echo "The schema changed without a committed migration."
-            exit 1
-          fi
-
       - name: Test
         run: npm test
+
+      - name: Check migrations match the schema
+        # The tests have just migrated the test database, so any difference is a missing migration.
+        working-directory: apps/api
+        run: |
+          DATABASE_DIRECT_URL="$TEST_DATABASE_URL" npx prisma migrate diff \
+            --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 
       - name: Build
         run: npm run build
@@ -97,7 +93,7 @@ jobs:
           persist-credentials: false
 
       - name: Build without pushing
-        run: docker build --file apps/${{ matrix.app }}/Dockerfile --tag workhub-${{ matrix.app }}:ci .
+        run: docker build --file apps/${{ matrix.app }}/Dockerfile --tag reservex-${{ matrix.app }}:ci .
 
   ci-ok:
     name: CI passed

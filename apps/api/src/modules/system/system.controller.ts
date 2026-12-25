@@ -1,4 +1,4 @@
-import type { SystemMetadata } from '@workhub/shared';
+import type { SystemMetadata } from '@reservex/shared';
 import type { Request, Response } from 'express';
 import { getMetadataRequest } from './system.schemas';
 import type { SystemService } from './system.service';

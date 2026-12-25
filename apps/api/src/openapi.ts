@@ -8,7 +8,7 @@ export function buildOpenApiDocument() {
   registerSystemPaths(registry);
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
-    info: { title: 'WorkHub API', version: '0.1.0' },
+    info: { title: 'ReserveX API', version: '0.1.0' },
     servers: [{ url: '/' }],
   });
 }

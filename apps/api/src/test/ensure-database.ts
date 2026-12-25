@@ -3,7 +3,7 @@ import { Client } from 'pg';
 async function withAdminClient(url: string, work: (client: Client, name: string) => Promise<void>) {
   const name = new URL(url).pathname.slice(1);
   // Identifiers can't be query parameters, so allow only a strict pattern.
-  if (!/^[a-z0-9_-]+[_-]test$/.test(name)) {
+  if (!/^[a-z0-9_]+_test$/.test(name)) {
     throw new Error(`Refusing to manage database "${name}"`);
   }
   const adminUrl = new URL(url);

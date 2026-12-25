@@ -5,7 +5,6 @@ import { createUnitOfWork } from '../../common/unit-of-work';
 import { createTestDatabase } from '../../test/database';
 import { buildCapturingLogger } from '../../test/helpers';
 import { createSystemRepository } from './system.repository';
-import { appMetadata } from './system.schemas';
 
 const database = createTestDatabase();
 const repository = createSystemRepository(database.db);
@@ -35,9 +34,20 @@ describe('system repository', () => {
   });
 
   it('is protected by the database CHECK constraint', async () => {
-    await expect(repository.upsert('   ', 'x')).rejects.toMatchObject({
-      cause: { code: '23514', constraint: 'ck_app_metadata_key_not_blank' },
+    const error: unknown = await repository.upsert('   ', 'x').catch((reason: unknown) => reason);
+    expect(toLogSafeError(error)).toMatchObject({
+      code: '23514',
+      constraint: 'ck_app_metadata_key_not_blank',
     });
+  });
+
+  it('reads database timestamps back as the correct instant', async () => {
+    const before = Date.now();
+    const row = await repository.upsert('k', 'v');
+    expect(Math.abs(row.createdAt.getTime() - before)).toBeLessThan(5_000);
+
+    const { rows } = await database.pool.query<{ TimeZone: string }>('show timezone');
+    expect(rows[0]?.TimeZone).toBe('UTC');
   });
 });
 
@@ -66,20 +76,34 @@ describe('unit of work', () => {
 });
 
 describe('log-safe database errors', () => {
-  it('keeps parameter values out of the logs', async () => {
-    const insert = () =>
-      database.db.insert(appMetadata).values({ key: 'dup', value: 'super-secret-value' });
-    await insert();
-    const error: unknown = await insert().catch((reason: unknown) => reason);
-    // The raw error really does carry the value, which is why it is sanitised.
-    expect(String(error)).toContain('super-secret-value');
+  const SECRET = 'super-secret-value';
+  const insert = (key: string) => database.db.appMetadata.create({ data: { key, value: SECRET } });
 
+  async function logged(work: () => PromiseLike<unknown>): Promise<string> {
+    const error: unknown = await Promise.resolve()
+      .then(work)
+      .catch((reason: unknown) => reason);
     const { logger, lines } = buildCapturingLogger();
     logger.error({ err: toLogSafeError(error) }, 'query failed');
+    return lines.join('');
+  }
 
-    const output = lines.join('');
-    expect(output).not.toContain('super-secret-value');
-    expect(output).toContain('23505');
-    expect(output).toContain('pk_app_metadata');
+  it.each([
+    ['a duplicate key', async () => (await insert('dup'), insert('dup')), '23505'],
+    ['a failed CHECK (Postgres echoes the row)', () => insert(' '), '23514'],
+    [
+      'a failed raw query',
+      () => database.db.$executeRaw`insert into app_metadata (key, value) values (' ', ${SECRET})`,
+      '23514',
+    ],
+    [
+      'an invalid argument (Prisma echoes the call)',
+      () => database.db.appMetadata.create({ data: { key: SECRET, value: 5 as never } }),
+      'DatabaseError',
+    ],
+  ])('keeps values out of the logs for %s', async (_name, work, expected) => {
+    const output = await logged(work);
+    expect(output).not.toContain(SECRET);
+    expect(output).toContain(expected);
   });
 });

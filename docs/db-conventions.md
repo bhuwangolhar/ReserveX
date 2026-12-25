@@ -2,22 +2,28 @@
 
 ## Naming
 
-- Tables are plural snake_case; columns are snake_case. TypeScript uses camelCase (`casing: 'snake_case'`).
+- Tables are plural snake_case; columns are snake_case. TypeScript uses camelCase, so every Prisma model has `@@map` and every field `@map`.
 - Primary key: `id uuid default gen_random_uuid()`. Exception: `app_metadata` is a key/value table.
 - Foreign keys are `<singular>_id`. Booleans are `is_*` or `has_*`. Money is integer paise.
-- Enums are `text` plus a `CHECK`.
-- Name every constraint and index: `pk_`, `fk_<table>_<col>`, `uq_<table>_<cols>`, `idx_<table>_<cols>`, `ck_<table>_<rule>`.
-- `created_at` and `updated_at` are `timestamptz not null default now()`. Soft delete only where truly needed.
+- Enums are `String` plus a `CHECK`.
+- Name every constraint and index (`map:` in the schema): `pk_`, `fk_<table>_<col>`, `uq_<table>_<cols>`, `idx_<table>_<cols>`, `ck_<table>_<rule>`.
+- `created_at` and `updated_at` are `timestamptz not null default transaction_timestamp()` (the same as `now()`), declared with `dbgenerated(...)`. Never use `@default(now())` or `@updatedAt`: they take the time from Node.
+- Each table with `updated_at` gets a `set_updated_at()` trigger in its migration.
 
 ## Migrations
 
-- Change a `*.schema.ts` file, generate, review the SQL, then migrate.
-- Use `--custom` migrations for what Drizzle can't express (RLS, triggers, partial indexes, extensions).
-- Never edit an applied migration. Each has a hand-written down file in `src/db/down/`.
+- Edit `apps/api/prisma/schema.prisma`, run `npm run db:generate -- --name add_something`, review and hand-edit the SQL, then `npm run db:migrate`.
+- CHECK constraints, partial indexes, triggers and extensions are hand-written in the migration SQL.
+- `db:generate` writes an empty migration when nothing changed. Delete it.
+- Never edit an applied migration. Each has a hand-written script in `apps/api/prisma/down/`.
+- Read every generated migration for unexpected `DROP` statements: Prisma may not know about hand-written objects.
 
 ## Access
 
-- Only repositories query tables. Use the query builder with explicit joins, not Relational Queries.
-- Transactions go through `unitOfWork`. Repositories accept a database or a transaction.
+- Only repositories query tables.
+- Transactions go through `unitOfWork`. Repositories accept the client or a transaction.
+- Raw SQL only through tagged-template `$queryRaw` / `$executeRaw`. Never the `Unsafe` variants with user input.
+- Raw results keep snake_case names, and `COUNT`/`bigint` arrive as `bigint`: map them to DTO-safe types in the repository.
+- Log database errors only through `toLogSafeError`: Prisma errors contain query values.
 - Every foreign key is indexed. Other indexes come from real query patterns.
-- Use the database clock (`now()`). Store UTC; format IST only in the UI.
+- Use the database clock. The database time zone is UTC (set by the first migration); format IST only in the UI.

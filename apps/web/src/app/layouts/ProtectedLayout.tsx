@@ -12,7 +12,7 @@ export function ProtectedLayout() {
   return (
     <div className="grid min-h-svh grid-cols-[14rem_1fr] bg-background text-foreground">
       <aside className="border-r p-4">
-        <p className="mb-4 font-semibold">WorkHub</p>
+        <p className="mb-4 font-semibold">ReserveX</p>
         <nav aria-label="Workspace">
           <NavLink to="/app" end>
             Dashboard

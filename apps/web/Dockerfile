@@ -10,7 +10,7 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/web apps/web
-RUN npm run build -w @workhub/web
+RUN npm run build -w @reservex/web
 
 FROM nginxinc/nginx-unprivileged:1.30-alpine AS runtime
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf

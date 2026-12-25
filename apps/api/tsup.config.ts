@@ -1,4 +1,3 @@
-import { cp } from 'node:fs/promises';
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
@@ -8,10 +7,6 @@ export default defineConfig({
   outDir: 'dist',
   clean: true,
   sourcemap: true,
-  // Keeps every entry at the root of dist/, so "./migrations" resolves from each bundle.
   splitting: false,
-  noExternal: ['@workhub/shared'],
-  onSuccess: async () => {
-    await cp('src/db/migrations', 'dist/migrations', { recursive: true });
-  },
+  noExternal: ['@reservex/shared'],
 });
