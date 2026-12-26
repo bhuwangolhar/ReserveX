@@ -19,11 +19,26 @@ Pull request, then CI, then squash merge to `main`. Render deploys after CI pass
 3. **Vercel:** import the repository with root directory `apps/web`. Add domain `reservex.bhuvangolhar.space`.
 4. **Hostinger DNS:** CNAME `api.reservex` and CNAME `reservex`, each pointing to the exact target Render and Vercel show for that domain.
 5. **TRUST_PROXY:** start with 1, call `/api/ready` through the web domain, read `forwardedHops` in the Render logs, and set that number.
-6. **Check:** `./scripts/smoke-deployed.ps1`. The seeded value check needs one seed run against Neon:
+6. **Seed** (below), then check with `./scripts/smoke-deployed.ps1`.
 
-       $env:DATABASE_URL = Read-Host 'Neon direct owner string'
-       npm run db:seed
-       Remove-Item Env:DATABASE_URL
+## Seed the hosted database
+
+Creates the demo accounts, 3 venues, 10 events and 20 shows. Safe to repeat: it also moves past shows into the future. Run it from your machine; Render needs no extra variable.
+
+    $env:DATABASE_URL = Read-Host 'Neon direct owner string'
+    $env:SEED_ADMIN_PASSWORD = Read-Host 'New admin password, 12+ characters'
+    npm run db:seed
+    Remove-Item Env:DATABASE_URL, Env:SEED_ADMIN_PASSWORD
+
+| Account               | Password                            |
+| --------------------- | ----------------------------------- |
+| customer@example.com  | `demo-password-123` (public)        |
+| organizer@example.com | `demo-password-123` (public)        |
+| admin@example.com     | the `SEED_ADMIN_PASSWORD` you typed |
+
+## Reset the hosted database
+
+`scripts/neon-reset.sql` deletes every table and row, keeps the `reservex_app` role and restores its grants. It fixes `P3005` (tables without Prisma history). Afterwards redeploy the API, which applies all migrations, then seed.
 
 ## Environment (Render)
 

@@ -1,0 +1,47 @@
+import type { ShowStatus } from '@reservex/shared';
+import type { DbExecutor } from '../../common/unit-of-work';
+
+export interface ShowTimes {
+  startsAt: Date;
+  endsAt: Date;
+  salesOpenAt: Date;
+}
+
+export interface NewShow extends ShowTimes {
+  id: string;
+  eventId: string;
+  venueId: string;
+  status: ShowStatus;
+}
+
+export function createShowsRepository(db: DbExecutor) {
+  return {
+    /** The database clock, so that expiry and scheduling never depend on the Node host. */
+    async currentTime(): Promise<Date> {
+      const [row] = await db.$queryRaw<{ now: Date }[]>`select transaction_timestamp() as now`;
+      return row!.now;
+    },
+
+    async findById(id: string): Promise<{ startsAt: Date } | undefined> {
+      const row = await db.show.findUnique({ where: { id }, select: { startsAt: true } });
+      return row ?? undefined;
+    },
+
+    async create(show: NewShow): Promise<void> {
+      await db.show.create({ data: show, select: { id: true } });
+    },
+
+    async reschedule(id: string, times: ShowTimes): Promise<void> {
+      await db.show.update({ where: { id }, data: times, select: { id: true } });
+    },
+
+    async setPrice(showId: string, sectionId: string, pricePaise: number): Promise<void> {
+      await db.priceTier.upsert({
+        where: { showId_sectionId: { showId, sectionId } },
+        create: { showId, sectionId, pricePaise },
+        update: { pricePaise },
+        select: { id: true },
+      });
+    },
+  };
+}

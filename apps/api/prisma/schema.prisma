@@ -12,12 +12,163 @@ datasource db {
 }
 
 model AppMetadata {
-  key   String @id(map: "pk_app_metadata") @map("key")
-  value String @map("value")
+  key       String   @id(map: "pk_app_metadata") @map("key")
+  value     String   @map("value")
   // The database clock sets timestamps, never the Node process. transaction_timestamp() is now()
   // under another name: writing dbgenerated("now()") makes `migrate diff` report a change forever.
   createdAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
 
   @@map("app_metadata")
+}
+
+model User {
+  id           String   @id(map: "pk_users") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  // citext: the unique constraint ignores case.
+  email        String   @unique(map: "uq_users_email") @map("email") @db.Citext
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  phone        String?  @map("phone")
+  role         String   @default("customer") @map("role")
+  createdAt    DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  events Event[]
+
+  @@map("users")
+}
+
+model Venue {
+  id        String   @id(map: "pk_venues") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  name      String   @map("name")
+  city      String   @map("city")
+  address   String   @map("address")
+  // The generator config the seats were built from (venueLayoutSchema).
+  layout    Json     @map("layout") @db.JsonB
+  createdAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  sections Section[]
+  seats    Seat[]
+  shows    Show[]
+
+  @@map("venues")
+}
+
+model Section {
+  id          String   @id(map: "pk_sections") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  venueId     String   @map("venue_id") @db.Uuid
+  name        String   @map("name")
+  rowCount    Int      @map("row_count")
+  seatsPerRow Int      @map("seats_per_row")
+  position    Int      @map("position")
+  createdAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  venue      Venue       @relation(fields: [venueId], references: [id], map: "fk_sections_venue_id")
+  seats      Seat[]
+  priceTiers PriceTier[]
+
+  @@unique([venueId, name], map: "uq_sections_venue_id_name")
+  @@unique([venueId, position], map: "uq_sections_venue_id_position")
+  // Target of the composite key that stops a seat naming a section of another venue.
+  @@unique([id, venueId], map: "uq_sections_id_venue_id")
+  @@map("sections")
+}
+
+model Seat {
+  id         String   @id(map: "pk_seats") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  venueId    String   @map("venue_id") @db.Uuid
+  sectionId  String   @map("section_id") @db.Uuid
+  rowLabel   String   @map("row_label")
+  seatNumber Int      @map("seat_number")
+  // Grid units, not pixels: the seat map scales them.
+  x          Int      @map("x")
+  y          Int      @map("y")
+  createdAt  DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  venue     Venue      @relation(fields: [venueId], references: [id], map: "fk_seats_venue_id")
+  section   Section    @relation(fields: [sectionId, venueId], references: [id, venueId], map: "fk_seats_section_id")
+  showSeats ShowSeat[]
+
+  @@unique([venueId, rowLabel, seatNumber], map: "uq_seats_venue_id_row_label_seat_number")
+  @@index([sectionId, venueId], map: "idx_seats_section_id_venue_id")
+  @@map("seats")
+}
+
+model Event {
+  id          String   @id(map: "pk_events") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  organizerId String   @map("organizer_id") @db.Uuid
+  title       String   @map("title")
+  description String   @map("description")
+  category    String   @map("category")
+  city        String   @map("city")
+  posterUrl   String?  @map("poster_url")
+  status      String   @default("draft") @map("status")
+  createdAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  organizer User   @relation(fields: [organizerId], references: [id], map: "fk_events_organizer_id")
+  shows     Show[]
+
+  @@index([organizerId], map: "idx_events_organizer_id")
+  @@map("events")
+}
+
+model Show {
+  id          String   @id(map: "pk_shows") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  venueId     String   @map("venue_id") @db.Uuid
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime @map("ends_at") @db.Timestamptz(6)
+  status      String   @default("scheduled") @map("status")
+  salesOpenAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("sales_open_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  event      Event       @relation(fields: [eventId], references: [id], map: "fk_shows_event_id")
+  venue      Venue       @relation(fields: [venueId], references: [id], map: "fk_shows_venue_id")
+  priceTiers PriceTier[]
+  showSeats  ShowSeat[]
+
+  @@index([eventId], map: "idx_shows_event_id")
+  @@index([venueId], map: "idx_shows_venue_id")
+  @@map("shows")
+}
+
+model PriceTier {
+  id         String   @id(map: "pk_price_tiers") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  showId     String   @map("show_id") @db.Uuid
+  sectionId  String   @map("section_id") @db.Uuid
+  pricePaise Int      @map("price_paise")
+  createdAt  DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  show    Show    @relation(fields: [showId], references: [id], map: "fk_price_tiers_show_id")
+  section Section @relation(fields: [sectionId], references: [id], map: "fk_price_tiers_section_id")
+
+  @@unique([showId, sectionId], map: "uq_price_tiers_show_id_section_id")
+  @@index([sectionId], map: "idx_price_tiers_section_id")
+  @@map("price_tiers")
+}
+
+// The inventory: one row per (show, seat). The partial index for available seats is in the SQL.
+model ShowSeat {
+  showId     String    @map("show_id") @db.Uuid
+  seatId     String    @map("seat_id") @db.Uuid
+  status     String    @default("available") @map("status")
+  // Foreign keys follow with seat_holds (Step 15) and bookings (Step 18).
+  holdId     String?   @map("hold_id") @db.Uuid
+  bookingId  String?   @map("booking_id") @db.Uuid
+  heldUntil  DateTime? @map("held_until") @db.Timestamptz(6)
+  pricePaise Int       @map("price_paise")
+  updatedAt  DateTime  @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  show Show @relation(fields: [showId], references: [id], map: "fk_show_seats_show_id")
+  seat Seat @relation(fields: [seatId], references: [id], map: "fk_show_seats_seat_id")
+
+  @@id([showId, seatId], map: "pk_show_seats")
+  @@index([seatId], map: "idx_show_seats_seat_id")
+  @@map("show_seats")
 }

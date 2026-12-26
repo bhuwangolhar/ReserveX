@@ -83,6 +83,9 @@ docker compose exec -T api node dist/seed.js | Out-Null
 Assert-That ($LASTEXITCODE -eq 0) 'seed runs inside the api container'
 $seed = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc 'select value from app_metadata where key = ''seed.version''' | Out-String).Trim()
 Assert-That ($seed -eq '1') "seed row exists ($seed)"
+$catalogSql = 'select concat_ws(''/'', (select count(*) from venues where id::text like ''10000000-%''), (select count(*) from events where id::text like ''20000000-%''), (select count(*) from shows where id::text like ''30000000-%''), (select count(*) from show_seats where show_id = ''30000000-0000-4000-8000-000000000001''))'
+$catalog = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc $catalogSql | Out-String).Trim()
+Assert-That ($catalog -eq '3/10/20/1000') "seed created venues/events/shows/seats of show 1 ($catalog)"
 
 Assert-That ($readyBody.checks.redis -eq 'ok') 'readiness includes a passing Redis check'
 $workerLog = (docker compose logs worker | Out-String)

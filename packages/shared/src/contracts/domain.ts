@@ -1,0 +1,18 @@
+/** The CHECK constraints in the database hold the same lists; a test keeps them in step. */
+export const USER_ROLES = ['customer', 'organizer', 'admin'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const EVENT_STATUSES = ['draft', 'published', 'cancelled'] as const;
+export type EventStatus = (typeof EVENT_STATUSES)[number];
+
+export const SHOW_STATUSES = [
+  'scheduled',
+  'on_sale',
+  'sold_out',
+  'cancelled',
+  'completed',
+] as const;
+export type ShowStatus = (typeof SHOW_STATUSES)[number];
+
+export const SEAT_STATUSES = ['available', 'held', 'booked', 'blocked'] as const;
+export type SeatStatus = (typeof SEAT_STATUSES)[number];

@@ -4,7 +4,7 @@
 
 > Event and show ticket booking with seat-level inventory, time-boxed seat holds, Razorpay (test mode) payments and QR check-in, built for correctness under concurrency.
 
-**Status:** foundation only. Booking features are being built. **Live demo and demo login:** _not available yet_
+**Status:** schema and demo data in place. Booking features are being built. **Live demo and demo login:** _not available yet_
 
 > Will be hosted on free tiers: the first request after an idle period can take about a minute while the server wakes. Details in [docs/deploy.md](docs/deploy.md).
 
@@ -54,4 +54,6 @@ Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.
 
 ## Database
 
-To change the schema, see [database conventions](docs/db-conventions.md).
+`npm run db:seed` creates 3 venues, 10 events, 20 shows and the demo accounts (needs `SEED_ADMIN_PASSWORD`, see `.env.example`).
+
+[Data model](docs/erd.md) · To change the schema, see [database conventions](docs/db-conventions.md).

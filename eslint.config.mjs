@@ -3,6 +3,8 @@ import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
+const MODULE_BOUNDARY = 'Import another module only through its index.ts.';
+
 export default defineConfig(
   globalIgnores([
     '**/node_modules/**',
@@ -25,6 +27,32 @@ export default defineConfig(
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  // A module's public API is its index.ts. Nothing outside reaches past it.
+  {
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/modules/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: 'modules/[^/]+/(?!index$).+', message: MODULE_BOUNDARY }] },
+      ],
+    },
+  },
+  {
+    files: ['apps/api/src/modules/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            // A sibling module: '../name/file'. Paths that climb further ('../../') are not.
+            { regex: '^\\.\\./(?!\\.\\./)[^/]+/(?!index$).+', message: MODULE_BOUNDARY },
+            { regex: 'modules/[^/]+/(?!index$).+', message: MODULE_BOUNDARY },
+          ],
+        },
       ],
     },
   },
