@@ -3,6 +3,7 @@
 ```mermaid
 erDiagram
   users ||--o{ events : organizes
+  users ||--o{ refresh_tokens : "signs in with"
   venues ||--o{ sections : has
   venues ||--o{ seats : has
   sections ||--o{ seats : contains
@@ -20,6 +21,14 @@ erDiagram
     text full_name
     text phone "nullable"
     text role "customer, organizer, admin"
+  }
+  refresh_tokens {
+    uuid id PK
+    uuid user_id FK
+    uuid family_id "one sign-in"
+    text token_hash UK "SHA-256"
+    timestamptz expires_at
+    timestamptz revoked_at
   }
   venues {
     uuid id PK

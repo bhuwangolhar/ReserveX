@@ -46,3 +46,17 @@ export class ValidationError extends AppError {
     this.name = 'ValidationError';
   }
 }
+
+export class UnauthorizedError extends AppError {
+  constructor(message = 'Sign in to continue') {
+    super({ statusCode: 401, code: ERROR_CODES.UNAUTHORIZED, message });
+    this.name = 'UnauthorizedError';
+  }
+}
+
+export class ForbiddenError extends AppError {
+  constructor(message = 'You do not have access to this') {
+    super({ statusCode: 403, code: ERROR_CODES.FORBIDDEN, message });
+    this.name = 'ForbiddenError';
+  }
+}

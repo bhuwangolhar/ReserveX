@@ -21,6 +21,12 @@ Pull request, then CI, then squash merge to `main`. Render deploys after CI pass
 5. **TRUST_PROXY:** start with 1, call `/api/ready` through the web domain, read `forwardedHops` in the Render logs, and set that number.
 6. **Seed** (below), then check with `./scripts/smoke-deployed.ps1`.
 
+Generate the JWT secret with:
+
+    node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+
+Changing it invalidates all access tokens; clients recover with their refresh cookie.
+
 ## Seed the hosted database
 
 Creates the demo accounts, 3 venues, 10 events and 20 shows. Safe to repeat: it also moves past shows into the future. Run it from your machine; Render needs no extra variable.
@@ -52,6 +58,9 @@ Creates the demo accounts, 3 venues, 10 events and 20 shows. Safe to repeat: it 
 | DATABASE_DIRECT_URL    | direct string, role `neondb_owner` (secret) |
 | DB_POOL_MAX            | 5                                           |
 | RUN_MIGRATIONS_ON_BOOT | true                                        |
+| JWT_ACCESS_SECRET      | random, 32+ characters (secret)             |
+| REFRESH_TOKEN_TTL_DAYS | 7                                           |
+| AUTH_RATE_LIMIT_MAX    | 10                                          |
 | REDIS_URL              | internal Key Value URL (secret)             |
 | RUN_WORKER_IN_API      | true                                        |
 | PAYMENT_PROVIDER       | fake                                        |

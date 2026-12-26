@@ -33,7 +33,8 @@ model User {
   createdAt    DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
 
-  events Event[]
+  events        Event[]
+  refreshTokens RefreshToken[]
 
   @@map("users")
 }
@@ -171,4 +172,21 @@ model ShowSeat {
   @@id([showId, seatId], map: "pk_show_seats")
   @@index([seatId], map: "idx_show_seats_seat_id")
   @@map("show_seats")
+}
+
+// Only the SHA-256 of a token is stored. A family is one sign-in and all its rotations.
+model RefreshToken {
+  id        String    @id(map: "pk_refresh_tokens") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique(map: "uq_refresh_tokens_token_hash") @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_refresh_tokens_user_id")
+
+  @@index([userId], map: "idx_refresh_tokens_user_id")
+  @@index([familyId], map: "idx_refresh_tokens_family_id")
+  @@map("refresh_tokens")
 }

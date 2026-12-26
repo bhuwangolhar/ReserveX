@@ -4,7 +4,7 @@
 
 > Event and show ticket booking with seat-level inventory, time-boxed seat holds, Razorpay (test mode) payments and QR check-in, built for correctness under concurrency.
 
-**Status:** schema and demo data in place. Booking features are being built. **Live demo and demo login:** _not available yet_
+**Status:** schema, demo data and authentication in place. Booking features are being built. **Live demo and demo login:** _not available yet_
 
 > Will be hosted on free tiers: the first request after an idle period can take about a minute while the server wakes. Details in [docs/deploy.md](docs/deploy.md).
 
@@ -47,6 +47,10 @@ npm test
 ```
 
 Tests run against a real Redis (database 1) and a real PostgreSQL database named `reservex_test`, created automatically.
+
+## Authentication
+
+Email and password (argon2id). A 15-minute JWT access token, and a rotating refresh token in an httpOnly, SameSite=Strict cookie. Reusing a spent refresh token ends that sign-in. Roles: customer, organizer, admin.
 
 ## API docs
 
