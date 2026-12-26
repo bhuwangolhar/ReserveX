@@ -1,4 +1,4 @@
-import type { EventStatus } from '@reservex/shared';
+import type { CreateEventInput, EventStatus, UpdateEventInput } from '@reservex/shared';
 import type { DbExecutor } from '../../common/unit-of-work';
 
 export interface NewEvent {
@@ -11,6 +11,12 @@ export interface NewEvent {
   status: EventStatus;
 }
 
+export interface LockedEvent {
+  id: string;
+  status: EventStatus;
+  city: string;
+}
+
 export function createEventsRepository(db: DbExecutor) {
   return {
     upsert(event: NewEvent): Promise<{ id: string }> {
@@ -21,6 +27,34 @@ export function createEventsRepository(db: DbExecutor) {
         update: rest,
         select: { id: true },
       });
+    },
+
+    insert(organizerId: string, input: CreateEventInput): Promise<{ id: string }> {
+      return db.event.create({ data: { ...input, organizerId }, select: { id: true } });
+    },
+
+    /**
+     * Every change to an event or its shows takes this row lock first, so publish, delete and
+     * "add a show" cannot interleave. Another organizer's event returns nothing.
+     */
+    async lockOwned(organizerId: string, id: string): Promise<LockedEvent | undefined> {
+      const [row] = await db.$queryRaw<LockedEvent[]>`
+        select id, status, city from events
+        where id = ${id}::uuid and organizer_id = ${organizerId}::uuid
+        for update`;
+      return row;
+    },
+
+    async update(id: string, changes: UpdateEventInput): Promise<void> {
+      await db.event.update({
+        where: { id },
+        data: changes,
+        select: { id: true },
+      });
+    },
+
+    async delete(id: string): Promise<void> {
+      await db.event.delete({ where: { id }, select: { id: true } });
     },
   };
 }

@@ -22,6 +22,9 @@
 ## Access
 
 - Only repositories query tables.
+- Each table is written by one module. `catalog` is the read model: it may join other modules' tables and never writes.
+- Changes to an event or its shows lock the event row first (`lockOwnedEvent`).
+- Keyset pagination: the cursor holds the sort time at microsecond precision plus the id (`common/pagination.ts`).
 - Transactions go through `unitOfWork`. Repositories accept the client or a transaction.
 - Raw SQL only through tagged-template `$queryRaw` / `$executeRaw`. Never the `Unsafe` variants with user input.
 - Raw results keep snake_case names, and `COUNT`/`bigint` arrive as `bigint`: map them to DTO-safe types in the repository.

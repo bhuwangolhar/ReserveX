@@ -133,7 +133,7 @@ model Show {
   priceTiers PriceTier[]
   showSeats  ShowSeat[]
 
-  @@index([eventId], map: "idx_shows_event_id")
+  @@index([eventId, startsAt], map: "idx_shows_event_id_starts_at")
   @@index([venueId], map: "idx_shows_venue_id")
   @@map("shows")
 }

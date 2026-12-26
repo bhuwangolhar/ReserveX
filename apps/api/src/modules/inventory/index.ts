@@ -1,1 +1,5 @@
-export { generateShowInventory } from './inventory.service';
+export {
+  generateShowInventory,
+  removeUnclaimedShow,
+  repriceUnclaimedShow,
+} from './inventory.service';

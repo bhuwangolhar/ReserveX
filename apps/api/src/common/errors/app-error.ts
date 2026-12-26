@@ -60,3 +60,19 @@ export class ForbiddenError extends AppError {
     this.name = 'ForbiddenError';
   }
 }
+
+/** The request is valid but the current state does not allow it. */
+export class ConflictError extends AppError {
+  constructor(message: string) {
+    super({ statusCode: 409, code: ERROR_CODES.CONFLICT, message });
+    this.name = 'ConflictError';
+  }
+}
+
+/** Well formed, but it does not make sense. */
+export class UnprocessableError extends AppError {
+  constructor(message: string) {
+    super({ statusCode: 422, code: ERROR_CODES.UNPROCESSABLE, message });
+    this.name = 'UnprocessableError';
+  }
+}

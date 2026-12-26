@@ -15,6 +15,30 @@ export function createInventoryRepository(db: DbExecutor) {
         on conflict (show_id, seat_id) do nothing`;
     },
 
+    /**
+     * Rewrites the price of every seat nobody has claimed. The rows stay locked until commit, so
+     * a hold arriving meanwhile skips them. An expired hold counts as unclaimed (I5).
+     */
+    repriceUnclaimed(showId: string): Promise<number> {
+      return db.$executeRaw`
+        update show_seats ss set price_paise = pt.price_paise, updated_at = now()
+        from seats se, price_tiers pt
+        where ss.show_id = ${showId}::uuid and se.id = ss.seat_id
+          and pt.show_id = ss.show_id and pt.section_id = se.section_id
+          and (ss.status = 'available' or (ss.status = 'held' and ss.held_until < now()))`;
+    },
+
+    deleteUnclaimed(showId: string): Promise<number> {
+      return db.$executeRaw`
+        delete from show_seats
+        where show_id = ${showId}::uuid
+          and (status = 'available' or (status = 'held' and held_until < now()))`;
+    },
+
+    countForShow(showId: string): Promise<number> {
+      return db.showSeat.count({ where: { showId } });
+    },
+
     async countSeatsWithoutInventory(showId: string): Promise<number> {
       const [row] = await db.$queryRaw<{ missing: bigint }[]>`
         select count(*) as missing

@@ -1,14 +1,15 @@
 import type { Router } from 'express';
 import type { Env } from '../../config/env';
 import type { Database } from '../../db/client';
+import { createRateLimiter } from '../../common/middleware/rate-limit';
 import { createAuthController } from './auth.controller';
 import { createAuthGuards } from './auth.guards';
 import { createAuthRouter } from './auth.routes';
 import { createAuthService } from './auth.service';
-import { createAuthLimiter } from './rate-limits';
+
 import { createRefreshCookie } from './refresh-cookie';
 
-export { authUser, createAuthGuards } from './auth.guards';
+export { authUser, createAuthGuards, type AuthGuards } from './auth.guards';
 export { registerAuthPaths } from './auth.openapi';
 
 const SESSION_REQUESTS_PER_WINDOW = 100;
@@ -24,8 +25,8 @@ export function createAuthModule({ db, env }: { db: Database; env: Env }): Route
     ttlDays: env.REFRESH_TOKEN_TTL_DAYS,
   });
   return createAuthRouter(createAuthController(service, cookie), {
-    credentialLimiter: createAuthLimiter(env.AUTH_RATE_LIMIT_MAX),
-    sessionLimiter: createAuthLimiter(SESSION_REQUESTS_PER_WINDOW),
+    credentialLimiter: createRateLimiter(env.AUTH_RATE_LIMIT_MAX),
+    sessionLimiter: createRateLimiter(SESSION_REQUESTS_PER_WINDOW),
     requireAuth: createAuthGuards(env.JWT_ACCESS_SECRET).requireAuth,
   });
 }

@@ -4,7 +4,7 @@
 
 > Event and show ticket booking with seat-level inventory, time-boxed seat holds, Razorpay (test mode) payments and QR check-in, built for correctness under concurrency.
 
-**Status:** schema, demo data and authentication in place. Booking features are being built. **Live demo and demo login:** _not available yet_
+**Status:** schema, demo data, authentication and catalog API in place. Booking features are being built. **Live demo and demo login:** _not available yet_
 
 > Will be hosted on free tiers: the first request after an idle period can take about a minute while the server wakes. Details in [docs/deploy.md](docs/deploy.md).
 
@@ -55,6 +55,9 @@ Email and password (argon2id). A 15-minute JWT access token, and a rotating refr
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.
+
+- Public: `GET /api/v1/events` (search, city, category, from; keyset pagination), `GET /api/v1/events/:id`, `GET /api/v1/shows/:id`
+- Organizer: create, edit, publish and delete drafts under `/api/v1/organizer`; adding a show generates its seat inventory
 
 ## Database
 
