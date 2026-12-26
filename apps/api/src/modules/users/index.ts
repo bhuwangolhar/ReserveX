@@ -1,1 +1,1 @@
-export { createUsersRepository, type NewUser } from './users.repository';
+export { createUsersRepository, type NewUser, type UserRecord } from './users.repository';

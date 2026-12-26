@@ -61,6 +61,20 @@ $meta = Get-Page "$WebUrl/api/v1/system/metadata/seed.version"
 Assert-That ($meta -and $meta.Content -match '"value":"1"') 'seeded value is served'
 Assert-That ((Get-StatusCode "$WebUrl/api/nope") -eq 404) 'unknown API paths reach the API, not the SPA'
 
+$login = @{ email = 'customer@example.com'; password = 'demo-password-123' } | ConvertTo-Json
+$csrf = @{ 'X-Requested-With' = 'smoke' }
+try {
+  $first = Invoke-RestMethod -Method Post -Uri "$WebUrl/api/v1/auth/login" -ContentType 'application/json' -Body $login -SessionVariable web
+  $me = Invoke-RestMethod -Uri "$WebUrl/api/v1/auth/me" -Headers @{ Authorization = "Bearer $($first.accessToken)" }
+  Assert-That ($me.role -eq 'customer') 'demo customer can sign in and read /auth/me'
+  $next = Invoke-RestMethod -Method Post -Uri "$WebUrl/api/v1/auth/refresh" -Headers $csrf -WebSession $web
+  Assert-That ([bool]$next.accessToken) 'refresh cookie works through the web domain'
+  Invoke-RestMethod -Method Post -Uri "$WebUrl/api/v1/auth/logout" -Headers $csrf -WebSession $web | Out-Null
+  Assert-That $true 'logout succeeds'
+} catch {
+  Assert-That $false "auth flow failed: $($_.Exception.Message)"
+}
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

@@ -105,6 +105,12 @@ $meta = (Invoke-WebRequest -UseBasicParsing -Uri "$WebUrl/api/v1/system/metadata
 Assert-That ($meta.value -eq '1') 'typed example endpoint returns the seeded value'
 Assert-That ((Get-StatusCode "$WebUrl/api/v1/system/metadata/nope") -eq 400) 'invalid params are rejected with 400'
 
+$login = @{ email = 'customer@example.com'; password = 'demo-password-123' } | ConvertTo-Json
+$session = Invoke-RestMethod -Method Post -Uri "$WebUrl/api/v1/auth/login" -ContentType 'application/json' -Body $login
+$me = Invoke-RestMethod -Uri "$WebUrl/api/v1/auth/me" -Headers @{ Authorization = "Bearer $($session.accessToken)" }
+Assert-That ($me.role -eq 'customer') 'demo customer can sign in and read /auth/me'
+Assert-That ((Get-StatusCode "$WebUrl/api/v1/auth/me") -eq 401) '/auth/me without a token returns 401'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

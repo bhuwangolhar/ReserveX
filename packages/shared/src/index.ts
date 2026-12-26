@@ -6,3 +6,4 @@ export * from './contracts/health';
 export * from './contracts/system';
 export * from './contracts/domain';
 export * from './contracts/venue-layout';
+export * from './contracts/auth';
