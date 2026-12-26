@@ -14,5 +14,8 @@ export const SHOW_STATUSES = [
 ] as const;
 export type ShowStatus = (typeof SHOW_STATUSES)[number];
 
+export const EVENT_CATEGORIES = ['music', 'comedy', 'theatre', 'sports', 'conference'] as const;
+export type EventCategory = (typeof EVENT_CATEGORIES)[number];
+
 export const SEAT_STATUSES = ['available', 'held', 'booked', 'blocked'] as const;
 export type SeatStatus = (typeof SEAT_STATUSES)[number];

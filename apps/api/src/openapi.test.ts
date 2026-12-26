@@ -22,6 +22,14 @@ describe('API documentation', () => {
       '/api/v1/auth/me',
       '/api/v1/auth/refresh',
       '/api/v1/auth/register',
+      '/api/v1/events',
+      '/api/v1/events/{id}',
+      '/api/v1/organizer/events',
+      '/api/v1/organizer/events/{id}',
+      '/api/v1/organizer/events/{id}/shows',
+      '/api/v1/organizer/shows/{id}',
+      '/api/v1/organizer/venues',
+      '/api/v1/shows/{id}',
       '/api/v1/system/metadata/{key}',
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(

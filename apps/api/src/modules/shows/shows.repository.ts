@@ -22,9 +22,33 @@ export function createShowsRepository(db: DbExecutor) {
       return row!.now;
     },
 
-    async findById(id: string): Promise<{ startsAt: Date } | undefined> {
-      const row = await db.show.findUnique({ where: { id }, select: { startsAt: true } });
+    async findById(id: string) {
+      const row = await db.show.findUnique({
+        where: { id },
+        select: {
+          eventId: true,
+          venueId: true,
+          status: true,
+          startsAt: true,
+          endsAt: true,
+          salesOpenAt: true,
+        },
+      });
       return row ?? undefined;
+    },
+
+    async countForEvent(eventId: string): Promise<{ total: number; upcoming: number }> {
+      const [row] = await db.$queryRaw<{ total: number; upcoming: number }[]>`
+        select count(*)::int as total,
+               (count(*) filter (where starts_at > now() and status <> 'cancelled'))::int
+                 as upcoming
+        from shows where event_id = ${eventId}::uuid`;
+      return row!;
+    },
+
+    async delete(id: string): Promise<void> {
+      await db.priceTier.deleteMany({ where: { showId: id } });
+      await db.show.delete({ where: { id }, select: { id: true } });
     },
 
     async create(show: NewShow): Promise<void> {

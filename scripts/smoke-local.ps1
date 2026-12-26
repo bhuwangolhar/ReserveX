@@ -111,6 +111,11 @@ $me = Invoke-RestMethod -Uri "$WebUrl/api/v1/auth/me" -Headers @{ Authorization 
 Assert-That ($me.role -eq 'customer') 'demo customer can sign in and read /auth/me'
 Assert-That ((Get-StatusCode "$WebUrl/api/v1/auth/me") -eq 401) '/auth/me without a token returns 401'
 
+$events = Invoke-RestMethod -Uri "$WebUrl/api/v1/events?limit=3"
+Assert-That ($events.items.Count -eq 3 -and $events.nextCursor) 'public event list pages with a cursor'
+$detail = Invoke-RestMethod -Uri "$WebUrl/api/v1/events/$($events.items[0].id)"
+Assert-That ($detail.shows.Count -ge 1) 'event detail lists its shows'
+
 if ($script:failures -gt 0) {
   Write-Host "$($script:failures) check(s) failed" -ForegroundColor Red
   exit 1

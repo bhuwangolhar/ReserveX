@@ -42,3 +42,5 @@ export const requireCsrfHeader: RequestHandler = (req, _res, next) => {
   if (!req.get('X-Requested-With')) throw new ForbiddenError('Missing X-Requested-With header');
   next();
 };
+
+export type AuthGuards = ReturnType<typeof createAuthGuards>;

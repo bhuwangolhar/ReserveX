@@ -3,18 +3,24 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { createCors } from './common/middleware/cors';
+import { createRateLimiter } from './common/middleware/rate-limit';
 import { errorHandler } from './common/middleware/error-handler';
 import { createHttpLogger } from './common/middleware/http-logger';
 import { notFoundHandler } from './common/middleware/not-found';
 import { createDocsRouter } from './common/openapi/docs-router';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
-import { createAuthModule } from './modules/auth';
+import { createAuthGuards, createAuthModule } from './modules/auth';
+import { createCatalogModule } from './modules/catalog';
+import { createEventsModule } from './modules/events';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
+import { countShows, createShowsModule } from './modules/shows';
 import { createSystemModule } from './modules/system';
 import { buildOpenApiDocument } from './openapi';
 
 const JSON_BODY_LIMIT = '100kb';
+/** Organizer writes per client IP in 15 minutes. */
+const WRITE_LIMIT = 200;
 
 export interface AppDependencies {
   env: Env;
@@ -47,6 +53,12 @@ export function createApp({ env, logger, readinessChecks = [], db }: AppDependen
   if (db) {
     app.use('/api/v1/auth', createAuthModule({ db, env }));
     app.use('/api/v1/system', createSystemModule(db));
+
+    const guards = createAuthGuards(env.JWT_ACCESS_SECRET);
+    const writeLimiter = createRateLimiter(WRITE_LIMIT);
+    app.use('/api/v1', createCatalogModule({ db, guards }));
+    app.use('/api/v1', createEventsModule({ db, guards, writeLimiter, countShows }));
+    app.use('/api/v1', createShowsModule({ db, guards, writeLimiter }));
   }
 
   app.use(notFoundHandler);

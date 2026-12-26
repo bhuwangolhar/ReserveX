@@ -1,3 +1,4 @@
+import { ConflictError } from '../../common/errors/app-error';
 import type { Transaction } from '../../common/unit-of-work';
 import { createInventoryRepository } from './inventory.repository';
 
@@ -13,4 +14,20 @@ export async function generateShowInventory(tx: Transaction, showId: string): Pr
     throw new Error(`Show ${showId}: ${missing} seats belong to a section without a price`);
   }
   return inserted;
+}
+
+const CLAIMED = 'Some seats of this show are held or booked';
+
+/** Applies current prices, and fails if any seat is held or booked. */
+export async function repriceUnclaimedShow(tx: Transaction, showId: string): Promise<void> {
+  const repository = createInventoryRepository(tx);
+  const repriced = await repository.repriceUnclaimed(showId);
+  if (repriced !== (await repository.countForShow(showId))) throw new ConflictError(CLAIMED);
+}
+
+/** Removes a show's inventory, and fails if any seat is held or booked. */
+export async function removeUnclaimedShow(tx: Transaction, showId: string): Promise<void> {
+  const repository = createInventoryRepository(tx);
+  await repository.deleteUnclaimed(showId);
+  if ((await repository.countForShow(showId)) > 0) throw new ConflictError(CLAIMED);
 }

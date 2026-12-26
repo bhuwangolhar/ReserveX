@@ -1,4 +1,10 @@
-import { EVENT_STATUSES, SEAT_STATUSES, SHOW_STATUSES, USER_ROLES } from '@reservex/shared';
+import {
+  EVENT_CATEGORIES,
+  EVENT_STATUSES,
+  SEAT_STATUSES,
+  SHOW_STATUSES,
+  USER_ROLES,
+} from '@reservex/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createUnitOfWork } from '../common/unit-of-work';
 import { generateShowInventory } from '../modules/inventory';
@@ -110,6 +116,7 @@ describe('database constraints', () => {
   it.each([
     ['ck_users_role', USER_ROLES],
     ['ck_events_status', EVENT_STATUSES],
+    ['ck_events_category', EVENT_CATEGORIES],
     ['ck_shows_status', SHOW_STATUSES],
     ['ck_show_seats_status', SEAT_STATUSES],
   ])('keeps %s equal to the shared list', async (constraint, expected) => {

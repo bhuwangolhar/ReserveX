@@ -24,6 +24,14 @@ export function createVenuesRepository(db: DbExecutor) {
       });
     },
 
+    async findWithSections(id: string) {
+      const row = await db.venue.findUnique({
+        where: { id },
+        select: { city: true, sections: { select: { id: true } } },
+      });
+      return row ?? undefined;
+    },
+
     ensureSection(section: NewSection): Promise<{ id: string }> {
       const { venueId, position } = section;
       return db.section.upsert({
