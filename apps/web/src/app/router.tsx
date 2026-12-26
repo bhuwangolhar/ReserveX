@@ -4,6 +4,7 @@ import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { EventDetailPage } from '@/features/catalog/pages/EventDetailPage';
 import { EventListPage } from '@/features/catalog/pages/EventListPage';
+import { SeatMapPage } from '@/features/seats/pages/SeatMapPage';
 import { StatusPage } from '@/features/health/pages/StatusPage';
 import { AppLayout } from './layouts/AppLayout';
 import { RequireAuth } from './layouts/RequireAuth';
@@ -17,6 +18,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <EventListPage /> },
       { path: 'events/:id', element: <EventDetailPage /> },
+      { path: 'shows/:id', element: <SeatMapPage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
       { path: 'status', element: <StatusPage /> },

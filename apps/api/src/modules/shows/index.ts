@@ -17,10 +17,17 @@ interface ShowsModuleDependencies {
   db: Database;
   guards: AuthGuards;
   writeLimiter: RequestHandler;
+  /** Called after a change to a show or its seats is committed. */
+  onShowChanged: (showId: string) => Promise<void>;
 }
 
-export function createShowsModule({ db, guards, writeLimiter }: ShowsModuleDependencies): Router {
-  const service = createShowsService(db);
+export function createShowsModule({
+  db,
+  guards,
+  writeLimiter,
+  onShowChanged,
+}: ShowsModuleDependencies): Router {
+  const service = createShowsService(db, onShowChanged);
   return createShowsRouter(createShowsController(service), [
     writeLimiter,
     guards.requireAuth,

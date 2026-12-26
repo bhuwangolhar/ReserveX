@@ -1,4 +1,6 @@
 import type { EventDetail } from '@reservex/shared';
+import { Link } from 'react-router';
+import { buttonVariants } from '@/components/ui/button';
 import { formatPaise, formatShowTime } from '@/lib/format';
 
 type Show = EventDetail['shows'][number];
@@ -8,7 +10,7 @@ function availability(show: Show): string {
   if (new Date(show.salesOpenAt) > new Date()) {
     return `Booking opens ${formatShowTime(show.salesOpenAt)}`;
   }
-  return 'Seat selection is coming soon';
+  return show.status === 'sold_out' ? 'Sold out' : 'On sale';
 }
 
 export function ShowList({ shows }: { shows: Show[] }) {
@@ -24,6 +26,14 @@ export function ShowList({ shows }: { shows: Show[] }) {
           </p>
           <p className="text-sm">From {formatPaise(show.priceFromPaise)}</p>
           <p className="text-sm text-muted-foreground">{availability(show)}</p>
+          {show.status !== 'cancelled' && (
+            <Link
+              to={`/shows/${show.id}`}
+              className={buttonVariants({ variant: 'outline', className: 'h-11' })}
+            >
+              View seats
+            </Link>
+          )}
         </li>
       ))}
     </ul>

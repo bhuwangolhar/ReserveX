@@ -21,7 +21,11 @@ export async function lockOwnedEvent(
   return event;
 }
 
-export function createEventsService(db: Database, countShows: CountShows) {
+export function createEventsService(
+  db: Database,
+  countShows: CountShows,
+  onEventChanged: () => Promise<void>,
+) {
   const unitOfWork = createUnitOfWork(db);
 
   return {
@@ -49,6 +53,7 @@ export function createEventsService(db: Database, countShows: CountShows) {
         }
         await createEventsRepository(tx).update(id, changes);
       });
+      await onEventChanged();
     },
 
     /** Only an unused draft disappears. Anything published is cancelled, never deleted. */

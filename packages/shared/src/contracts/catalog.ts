@@ -194,3 +194,35 @@ export type ShowDetail = z.infer<typeof showDetailSchema>;
 export type OrganizerEventList = z.infer<typeof organizerEventListSchema>;
 export type OrganizerEvent = z.infer<typeof organizerEventSchema>;
 export type VenueList = z.infer<typeof venueListSchema>;
+
+// ---- Seat map ----
+
+export const SEAT_AVAILABLE = 0;
+export const SEAT_TAKEN = 1;
+
+/**
+ * One tuple per seat, because a venue can have thousands:
+ * [seatId, index into sections, row label, seat number, x, y, SEAT_AVAILABLE | SEAT_TAKEN]
+ */
+export const seatTupleSchema = z.tuple([
+  z.uuid(),
+  z.int(),
+  z.string(),
+  z.int(),
+  z.int(),
+  z.int(),
+  z.union([z.literal(SEAT_AVAILABLE), z.literal(SEAT_TAKEN)]),
+]);
+
+export const seatMapSchema = z
+  .object({
+    showId: z.uuid(),
+    sections: z.array(
+      z.object({ id: z.uuid(), name: z.string(), position: z.int(), pricePaise: z.int() }),
+    ),
+    seats: z.array(seatTupleSchema),
+  })
+  .meta({ id: 'SeatMap' });
+
+export type SeatTuple = z.infer<typeof seatTupleSchema>;
+export type SeatMap = z.infer<typeof seatMapSchema>;

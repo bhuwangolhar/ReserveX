@@ -63,6 +63,7 @@ Creates the demo accounts, 3 venues, 10 events and 20 shows. Safe to repeat: it 
 | AUTH_RATE_LIMIT_MAX    | 10                                          |
 | REDIS_URL              | internal Key Value URL (secret)             |
 | RUN_WORKER_IN_API      | true                                        |
+| CACHE_ENABLED          | true (default)                              |
 | PAYMENT_PROVIDER       | fake                                        |
 | EMAIL_PROVIDER         | fake (Render free blocks SMTP)              |
 

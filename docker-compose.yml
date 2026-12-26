@@ -12,6 +12,7 @@ x-api-env: &api-env
   RUN_MIGRATIONS_ON_BOOT: ${RUN_MIGRATIONS_ON_BOOT:-true}
   REDIS_URL: redis://redis:6379
   RUN_WORKER_IN_API: 'false'
+  CACHE_ENABLED: ${CACHE_ENABLED:-true}
   PAYMENT_PROVIDER: fake
   EMAIL_PROVIDER: smtp
   SMTP_HOST: mailpit
