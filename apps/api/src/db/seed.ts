@@ -6,10 +6,17 @@ import { seedDatabase } from './seeds/seed-database';
 
 const env = loadEnvOrExit();
 const logger = createLogger(env);
+const adminPassword = env.SEED_ADMIN_PASSWORD;
+
+if (!adminPassword) {
+  logger.fatal('Seeding needs SEED_ADMIN_PASSWORD (at least 12 characters)');
+  process.exit(1);
+}
+
 const pool = createPool({ connectionString: env.DATABASE_URL, max: 1, logger });
 
 try {
-  await seedDatabase(createDb(pool));
+  await seedDatabase(createDb(pool), { adminPassword });
   logger.info('Database seeded');
 } catch (err) {
   logger.fatal({ err: toLogSafeError(err) }, 'Seeding failed');

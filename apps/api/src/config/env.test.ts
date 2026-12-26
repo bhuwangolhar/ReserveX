@@ -88,6 +88,12 @@ describe('parseEnv', () => {
     expect(() => parse({ PAYMENT_PROVIDER: 'razorpay' })).toThrow(/PAYMENT_PROVIDER/);
   });
 
+  it('requires a long seed admin password, without echoing it', () => {
+    expect(parse({ SEED_ADMIN_PASSWORD: '' }).SEED_ADMIN_PASSWORD).toBeUndefined();
+    expect(() => parse({ SEED_ADMIN_PASSWORD: 'short-pw' })).toThrow(/SEED_ADMIN_PASSWORD/);
+    expect(() => parse({ SEED_ADMIN_PASSWORD: 'short-pw' })).not.toThrow(/short-pw/);
+  });
+
   it('limits the pool size', () => {
     expect(() => parse({ DB_POOL_MAX: '11' })).toThrow(/DB_POOL_MAX/);
   });

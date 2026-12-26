@@ -3,7 +3,7 @@
 ## Naming
 
 - Tables are plural snake_case; columns are snake_case. TypeScript uses camelCase, so every Prisma model has `@@map` and every field `@map`.
-- Primary key: `id uuid default gen_random_uuid()`. Exception: `app_metadata` is a key/value table.
+- Primary key: `id uuid default gen_random_uuid()`. Exceptions: `app_metadata` (keyed by `key`) and `show_seats` (keyed by `show_id, seat_id`).
 - Foreign keys are `<singular>_id`. Booleans are `is_*` or `has_*`. Money is integer paise.
 - Enums are `String` plus a `CHECK`.
 - Name every constraint and index (`map:` in the schema): `pk_`, `fk_<table>_<col>`, `uq_<table>_<cols>`, `idx_<table>_<cols>`, `ck_<table>_<rule>`.
@@ -15,6 +15,7 @@
 - Edit `apps/api/prisma/schema.prisma`, run `npm run db:generate -- --name add_something`, review and hand-edit the SQL, then `npm run db:migrate`.
 - CHECK constraints, partial indexes, triggers and extensions are hand-written in the migration SQL.
 - `db:generate` writes an empty migration when nothing changed. Delete it.
+- `prisma migrate` leaves the hand-written partial index alone; CI's `migrate diff` step confirms there is no drift.
 - Never edit an applied migration. Each has a hand-written script in `apps/api/prisma/down/`.
 - Read every generated migration for unexpected `DROP` statements: Prisma may not know about hand-written objects.
 

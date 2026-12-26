@@ -1,0 +1,56 @@
+import type { VenueLayoutInput } from '@reservex/shared';
+import type { Transaction } from '../common/unit-of-work';
+import { createEventsRepository } from '../modules/events';
+import { createShowsRepository } from '../modules/shows';
+import { createUsersRepository } from '../modules/users';
+import { buildVenue } from '../modules/venues';
+
+export const SMALL_LAYOUT: VenueLayoutInput = {
+  sections: [
+    { name: 'Front', rows: 1, seatsPerRow: 4 },
+    { name: 'Back', rows: 2, seatsPerRow: 3 },
+  ],
+};
+
+export const FIXTURE_SHOW_ID = '30000000-0000-4000-8000-0000000000ff';
+const EVENT_ID = '20000000-0000-4000-8000-0000000000ff';
+const VENUE_ID = '10000000-0000-4000-8000-0000000000ff';
+
+/** An organizer, a 10-seat venue, an event and a show. No prices and no inventory yet. */
+export async function createShowFixture(tx: Transaction) {
+  const { id: organizerId } = await createUsersRepository(tx).upsertByEmail({
+    email: 'fixture-organizer@example.com',
+    passwordHash: 'not-a-real-hash',
+    fullName: 'Fixture Organizer',
+    role: 'organizer',
+  });
+  const venue = await buildVenue(
+    tx,
+    { id: VENUE_ID, name: 'Fixture Hall', city: 'Pune', address: '1 Test Road' },
+    SMALL_LAYOUT,
+  );
+  await createEventsRepository(tx).upsert({
+    id: EVENT_ID,
+    organizerId,
+    title: 'Fixture Night',
+    description: 'For tests',
+    category: 'music',
+    city: 'Pune',
+    status: 'published',
+  });
+
+  const shows = createShowsRepository(tx);
+  const now = await shows.currentTime();
+  const startsAt = new Date(now.getTime() + 86_400_000);
+  await shows.create({
+    id: FIXTURE_SHOW_ID,
+    eventId: EVENT_ID,
+    venueId: venue.id,
+    status: 'on_sale',
+    salesOpenAt: now,
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + 3_600_000),
+  });
+
+  return { showId: FIXTURE_SHOW_ID, venueId: venue.id, sections: venue.sections };
+}

@@ -48,6 +48,8 @@ export const envSchema = z
     SMTP_HOST: optional(z.string().min(1)),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
     EMAIL_FROM: z.string().min(1).default('ReserveX <tickets@reservex.local>'),
+    // Only the seed script needs it.
+    SEED_ADMIN_PASSWORD: optional(z.string().min(12)),
   })
   .refine((env) => env.EMAIL_PROVIDER !== 'smtp' || env.SMTP_HOST !== undefined, {
     path: ['SMTP_HOST'],

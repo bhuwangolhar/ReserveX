@@ -16,6 +16,7 @@ x-api-env: &api-env
   EMAIL_PROVIDER: smtp
   SMTP_HOST: mailpit
   SMTP_PORT: '1025'
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
 
 services:
   postgres:
