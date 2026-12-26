@@ -24,6 +24,10 @@ const booleanFlag = z
   .default('false')
   .transform((value) => value === 'true');
 
+// Docker Compose passes unset variables through as empty strings.
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -35,6 +39,19 @@ export const envSchema = z
     DATABASE_DIRECT_URL: postgresUrl.optional(),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(5),
     RUN_MIGRATIONS_ON_BOOT: booleanFlag,
+    // Without Redis, jobs run on in-process timers.
+    REDIS_URL: optional(z.url({ protocol: /^rediss?$/, error: 'must be a redis:// URL' })),
+    RUN_WORKER_IN_API: booleanFlag,
+    // 'razorpay' is added together with its gateway.
+    PAYMENT_PROVIDER: z.enum(['fake']).default('fake'),
+    EMAIL_PROVIDER: z.enum(['fake', 'smtp']).default('fake'),
+    SMTP_HOST: optional(z.string().min(1)),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+    EMAIL_FROM: z.string().min(1).default('ReserveX <tickets@reservex.local>'),
+  })
+  .refine((env) => env.EMAIL_PROVIDER !== 'smtp' || env.SMTP_HOST !== undefined, {
+    path: ['SMTP_HOST'],
+    error: 'is required when EMAIL_PROVIDER=smtp',
   })
   .transform((env) => ({
     ...env,

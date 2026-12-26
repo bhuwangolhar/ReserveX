@@ -10,7 +10,7 @@
 
 ## Stack
 
-TypeScript, Express 5, Zod, PostgreSQL 18, Prisma 7, React, Vite, Tailwind CSS, Vitest, Docker.
+TypeScript, Express 5, Zod, PostgreSQL 18, Prisma 7, Redis, BullMQ, React, Vite, Tailwind CSS, Vitest, Docker.
 
 ## Run locally
 
@@ -23,17 +23,18 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Then open <http://localhost:8080> (web) and <http://localhost:3000/api/health> (API). On Windows PowerShell use `Copy-Item .env.example .env` instead of `cp`.
+Then open <http://localhost:8080> (web) and <http://localhost:3000/api/health> (API). Mailpit shows local email at <http://localhost:8025>. On Windows PowerShell use `Copy-Item .env.example .env` instead of `cp`.
 
 Everyday development uses less memory if only the database runs in Docker:
 
 ```bash
-docker compose up -d --wait postgres
+docker compose up -d --wait postgres redis mailpit
 npm ci
 npm run db:migrate
 npm run db:seed
 npm run dev -w apps/api
-npm run dev -w apps/web   # second terminal, http://localhost:5173
+npm run worker -w apps/api    # second terminal, runs background jobs
+npm run dev -w apps/web      # third terminal, http://localhost:5173
 ```
 
 Stop the compose `api` container first if you run the API on your machine; both use port 3000.
@@ -41,11 +42,11 @@ Stop the compose `api` container first if you run the API on your machine; both 
 ## Tests
 
 ```bash
-docker compose up -d --wait postgres
+docker compose up -d --wait postgres redis mailpit
 npm test
 ```
 
-Tests run against a real PostgreSQL database named `reservex_test`, created automatically.
+Tests run against a real Redis (database 1) and a real PostgreSQL database named `reservex_test`, created automatically.
 
 ## API docs
 

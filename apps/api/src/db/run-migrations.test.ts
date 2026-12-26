@@ -27,13 +27,16 @@ async function countOnDisk(): Promise<number> {
   return entries.filter((entry) => entry.isDirectory()).length;
 }
 
+// Each run starts the Prisma CLI, which takes several seconds on Windows.
+const SLOW = 60_000;
+
 beforeAll(async () => {
   await dropDatabase(url);
   await ensureDatabase(url);
-});
+}, SLOW);
 afterAll(() => dropDatabase(url));
 
-describe('runMigrations', () => {
+describe('runMigrations', { timeout: SLOW }, () => {
   it('applies each migration once when two instances boot together', async () => {
     await Promise.all([runMigrations(url), runMigrations(url)]);
     expect(await countApplied()).toBe(await countOnDisk());

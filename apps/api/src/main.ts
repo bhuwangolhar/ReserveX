@@ -1,11 +1,13 @@
 import { createApp } from './app';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
+import { createRedisReadiness } from './common/redis-readiness';
 import { createShutdownHandler } from './common/shutdown';
 import { loadEnvOrExit } from './config/load-env';
 import { createDb, createPool } from './db/client';
 import { createDatabaseReadinessCheck } from './db/readiness';
 import { runMigrations } from './db/run-migrations';
+import { createJobQueue, startJobProcessing } from './jobs';
 
 const env = loadEnvOrExit();
 const logger = createLogger(env);
@@ -21,11 +23,19 @@ if (env.RUN_MIGRATIONS_ON_BOOT) {
 }
 
 const pool = createPool({ connectionString: env.DATABASE_URL, max: env.DB_POOL_MAX, logger });
+const jobs = createJobQueue(env, logger);
+// Without Redis there is no other process that could run them.
+if (env.RUN_WORKER_IN_API || !env.REDIS_URL) startJobProcessing(jobs, logger);
+const redisReadiness = env.REDIS_URL ? createRedisReadiness(env.REDIS_URL, logger) : undefined;
+
 const app = createApp({
   env,
   logger,
   db: createDb(pool),
-  readinessChecks: [createDatabaseReadinessCheck(pool)],
+  readinessChecks: [
+    createDatabaseReadinessCheck(pool),
+    ...(redisReadiness ? [redisReadiness.check] : []),
+  ],
 });
 
 const server = app.listen(env.PORT, (error?: Error) => {
@@ -40,6 +50,10 @@ const shutdown = createShutdownHandler({
   server,
   logger,
   cleanups: [
+    async () => {
+      redisReadiness?.close();
+      await jobs.close();
+    },
     async () => {
       await pool.end();
       logger.info('Database pool closed');

@@ -36,7 +36,7 @@ function Get-EnvValue {
   return $Default
 }
 
-foreach ($service in 'postgres', 'api', 'web') {
+foreach ($service in 'postgres', 'redis', 'mailpit', 'api', 'web') {
   $id = docker compose ps -q $service
   $health = if ($id) { docker inspect --format '{{.State.Health.Status}}' $id } else { 'missing' }
   Assert-That ($health -eq 'healthy') "$service container is healthy"
@@ -61,7 +61,7 @@ Assert-That ($page.Headers['X-Content-Type-Options'] -eq 'nosniff') 'web sets se
 $spa = Invoke-WebRequest -UseBasicParsing -Uri "$WebUrl/members"
 Assert-That ($spa.StatusCode -eq 200 -and $spa.Content -match 'ReserveX') 'web falls back to index.html for client routes'
 
-foreach ($service in 'api', 'web') {
+foreach ($service in 'api', 'worker', 'web') {
   $uid = (docker compose exec -T $service id -u | Out-String).Trim()
   Assert-That ($uid -ne '0') "$service container runs as non-root (uid $uid)"
 }
@@ -83,6 +83,10 @@ docker compose exec -T api node dist/seed.js | Out-Null
 Assert-That ($LASTEXITCODE -eq 0) 'seed runs inside the api container'
 $seed = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc 'select value from app_metadata where key = ''seed.version''' | Out-String).Trim()
 Assert-That ($seed -eq '1') "seed row exists ($seed)"
+
+Assert-That ($readyBody.checks.redis -eq 'ok') 'readiness includes a passing Redis check'
+$workerLog = (docker compose logs worker | Out-String)
+Assert-That ($workerLog -match 'system\.heartbeat') 'worker has processed a job'
 
 $asset = [regex]::Match($page.Content, '/assets/[^"]+\.js').Value
 Assert-That ($asset.Length -gt 0) 'index.html references a built JS bundle'

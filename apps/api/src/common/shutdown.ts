@@ -2,7 +2,8 @@ import type { Server } from 'node:http';
 import type { Logger } from 'pino';
 
 export interface ShutdownOptions {
-  server: Server;
+  /** Absent in processes that serve no HTTP, such as the worker. */
+  server?: Server;
   logger: Logger;
   timeoutMs?: number;
   cleanups?: ReadonlyArray<() => Promise<void>>;
@@ -39,7 +40,7 @@ export function createShutdownHandler(options: ShutdownOptions): (signal: string
     forceTimer.unref();
 
     try {
-      await closeServer(server);
+      if (server) await closeServer(server);
       for (const cleanup of cleanups) {
         await cleanup();
       }
