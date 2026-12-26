@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifyPassword } from '../../common/password';
 import { createTestDatabase } from '../../test/database';
-import { DEMO_PASSWORD, DEMO_USERS } from './seed-data';
+import { DEMO_PASSWORD } from '@reservex/shared';
+import { DEMO_USERS } from './seed-data';
 import { seedDatabase } from './seed-database';
 
 const database = createTestDatabase();

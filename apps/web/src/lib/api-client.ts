@@ -1,6 +1,8 @@
 import { errorResponseSchema, PROJECT_SLUG } from '@reservex/shared';
 import type { z } from 'zod';
 
+export type ApiClient = ReturnType<typeof createApiClient>;
+
 interface ApiErrorOptions {
   status: number;
   code: string;
