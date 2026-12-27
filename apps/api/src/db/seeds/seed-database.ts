@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD } from '@reservex/shared';
 import type { UserRole } from '@reservex/shared';
 import { hashPassword } from '../../common/password';
 import { createUnitOfWork, type Transaction } from '../../common/unit-of-work';
@@ -8,7 +9,7 @@ import { createSystemRepository } from '../../modules/system';
 import { createUsersRepository } from '../../modules/users';
 import { buildVenue, type BuiltVenue } from '../../modules/venues';
 import type { Database } from '../client';
-import { DEMO_PASSWORD, DEMO_USERS, SEED_EVENTS, SEED_SHOWS, SEED_VENUES } from './seed-data';
+import { DEMO_USERS, SEED_EVENTS, SEED_SHOWS, SEED_VENUES } from './seed-data';
 
 export interface SeedOptions {
   adminPassword: string;

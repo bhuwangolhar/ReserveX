@@ -1,10 +1,10 @@
+import { DEMO_CUSTOMER_EMAIL } from '@reservex/shared';
 import type { UserRole, VenueLayoutInput } from '@reservex/shared';
 
 /** Public on purpose: visitors sign in with it. The admin password comes from the environment. */
-export const DEMO_PASSWORD = 'demo-password-123';
 
 export const DEMO_USERS: Record<UserRole, { email: string; fullName: string }> = {
-  customer: { email: 'customer@example.com', fullName: 'Demo Customer' },
+  customer: { email: DEMO_CUSTOMER_EMAIL, fullName: 'Demo Customer' },
   organizer: { email: 'organizer@example.com', fullName: 'Demo Organizer' },
   admin: { email: 'admin@example.com', fullName: 'Demo Admin' },
 };

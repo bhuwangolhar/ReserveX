@@ -1,38 +1,22 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { createMemoryRouter } from 'react-router';
-import { RouterProvider } from 'react-router';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { SessionContext } from '@/features/auth/session';
-import { createQueryClient } from './query-client';
-import { routes } from './router';
-
-function renderAt(path: string, isAuthenticated = false) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(
-    <SessionContext value={{ isAuthenticated }}>
-      <QueryClientProvider client={createQueryClient()}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </SessionContext>,
-  );
-  return router;
-}
+import { apiError, demoSession, json, renderApp } from '@/test/render';
 
 describe('routing', () => {
-  it('redirects a signed-out visitor from /app to /login', async () => {
-    const router = renderAt('/app');
+  it('redirects a signed-out visitor from /account to /login', async () => {
+    const { router } = renderApp('/account', () => apiError(401, 'UNAUTHORIZED'));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/login');
   });
 
-  it('shows the protected page to a signed-in user', async () => {
-    renderAt('/app', true);
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy();
+  it('restores the session from the refresh cookie and shows the account', async () => {
+    renderApp('/account', () => json(200, demoSession));
+    expect(await screen.findByRole('heading', { name: 'Your account' })).toBeTruthy();
+    expect(screen.getByText('customer@example.com')).toBeTruthy();
   });
 
   it('shows a not-found page for unknown paths', async () => {
-    renderAt('/nope');
+    renderApp('/nope', () => apiError(401, 'UNAUTHORIZED'));
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
   });
 });

@@ -52,6 +52,14 @@ Tests run against a real Redis (database 1) and a real PostgreSQL database named
 
 Email and password (argon2id). A 15-minute JWT access token, and a rotating refresh token in an httpOnly, SameSite=Strict cookie. Reusing a spent refresh token ends that sign-in. Roles: customer, organizer, admin.
 
+## Web app
+
+Pages: `/` (events: search, city, category and date filters), `/events/:id`, `/login`,
+`/register`, `/account` and `/status`.
+
+The access token is kept in memory only. After a reload the app gets a new one from the
+refresh cookie; a Web Lock makes sure two tabs never refresh at the same time.
+
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.
