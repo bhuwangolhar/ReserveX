@@ -70,6 +70,9 @@ The seat map asks `GET /api/v1/shows/:id/seats` every 5 seconds. The answer is c
 active hold per show. `GET` and `DELETE /api/v1/holds/:id` read and release it. How double booking
 is prevented: [ADR-001](docs/decisions/ADR-001-seat-locking.md).
 
+On a show page, pick up to six seats and hold them; a countdown shows the time left. Leaving the
+page releases them.
+
 A hold that runs out is free at once, because every query checks the time. A delayed job tidies it
 up, and a sweeper runs every minute to catch whatever a lost job or a sleeping host missed. With
 `RUN_WORKER_IN_API=true` or without Redis, both run inside the API; otherwise start

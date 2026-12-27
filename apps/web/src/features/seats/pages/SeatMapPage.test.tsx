@@ -49,7 +49,7 @@ describe('SeatMapPage', () => {
 
     expect(screen.getByRole('status', { name: 'Loading seats' })).toBeTruthy();
     expect(
-      await screen.findByRole('img', { name: 'Seat map: 2 of 2 seats available' }),
+      await screen.findByRole('group', { name: 'Seat map: 2 of 2 seats available' }),
     ).toBeTruthy();
     expect(screen.getByText(/Gold · ₹1,500 · 2 available/)).toBeTruthy();
 
@@ -57,7 +57,7 @@ describe('SeatMapPage', () => {
     await act(() => vi.advanceTimersByTimeAsync(SEAT_POLL_MS));
 
     expect(
-      await screen.findByRole('img', { name: 'Seat map: 1 of 2 seats available' }),
+      await screen.findByRole('group', { name: 'Seat map: 1 of 2 seats available' }),
     ).toBeTruthy();
     expect(screen.getByText('A2, Gold, ₹1,500, taken')).toBeTruthy();
   });

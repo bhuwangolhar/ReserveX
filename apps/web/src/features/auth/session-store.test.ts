@@ -53,4 +53,16 @@ describe('session store', () => {
     expect(new Headers(retried?.[1]?.headers).get('Authorization')).toBe('Bearer second-token');
     expect(fetchFn).toHaveBeenCalledTimes(4);
   });
+
+  it('sends the token of the store that restored, when a second one was created', async () => {
+    // What StrictMode does: the store is created twice and only the first is used.
+    const { store, client, fetchFn } = storeWith(json(200, demoSession), json(200, { ok: true }));
+    createSessionStore(client);
+
+    await store.restore();
+    await client.request('/v1/thing', { schema: z.object({ ok: z.boolean() }) });
+
+    const sent = fetchFn.mock.calls[1]?.[1]?.headers;
+    expect(new Headers(sent).get('Authorization')).toBe(`Bearer ${demoSession.accessToken}`);
+  });
 });

@@ -64,14 +64,17 @@ export function createSessionStore(client: ApiClient) {
     if (state.status === 'restoring') setState({ status: 'unreachable', user: null });
   }
 
+  /*
+   * Not done at creation: in development React creates the store twice and keeps only one. The
+   * kept one is the one that restores, so it is the one the client must ask for tokens.
+   */
   function restore(): Promise<void> {
+    client.setAuth({ getAccessToken: () => token, refresh });
     restoring ??= restoreWithRetry().finally(() => {
       restoring = null;
     });
     return restoring;
   }
-
-  client.setAuth({ getAccessToken: () => token, refresh });
 
   return {
     getState: () => state,

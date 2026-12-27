@@ -40,6 +40,8 @@ export interface RequestOptions<T> {
   body?: unknown;
   signal?: AbortSignal;
   skipAuthRefresh?: boolean;
+  /** Lets the request finish after the page is closed. */
+  keepalive?: boolean;
 }
 
 type SendOptions = Omit<RequestOptions<unknown>, 'schema'>;
@@ -87,6 +89,7 @@ export function createApiClient({
     const init: RequestInit = { method, headers, credentials: 'include' };
     if (options.body !== undefined) init.body = JSON.stringify(options.body);
     if (options.signal) init.signal = options.signal;
+    if (options.keepalive) init.keepalive = true;
 
     try {
       return await fetchFn(`${baseUrl}${path}`, init);

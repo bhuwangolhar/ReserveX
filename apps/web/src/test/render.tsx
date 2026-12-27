@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { createQueryClient } from '@/app/query-client';
 import { routes } from '@/app/router';
+import { Toaster } from '@/components/ui/toast';
 import { SessionProvider } from '@/features/auth/SessionProvider';
 
 export const json = (status: number, body: unknown) =>
@@ -38,6 +39,7 @@ export function renderApp(path: string, handler: Handler = () => apiError(404, '
       <SessionProvider>
         <RouterProvider router={router} />
       </SessionProvider>
+      <Toaster />
     </QueryClientProvider>,
   );
   return { router, fetchMock };

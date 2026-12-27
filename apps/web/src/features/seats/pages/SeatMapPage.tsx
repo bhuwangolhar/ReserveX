@@ -1,12 +1,110 @@
-import { Link, useParams } from 'react-router';
+import { MAX_SEATS_PER_HOLD, SEAT_AVAILABLE, type SeatMap } from '@reservex/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ErrorState } from '@/components/ErrorState';
 import { WakingNotice } from '@/components/WakingNotice';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from '@/components/ui/toast';
+import { useSession } from '@/features/auth/session';
 import { formatShowTime } from '@/lib/format';
 import { useIsWaking } from '@/lib/useIsWaking';
+import { HoldExpiredDialog } from '../components/HoldExpiredDialog';
+import { HoldPanel } from '../components/HoldPanel';
 import { SeatGrid } from '../components/SeatGrid';
 import { SeatLegend } from '../components/SeatLegend';
+import { SelectionBar } from '../components/SelectionBar';
 import { isMissing, useSeatMap, useShow } from '../hooks';
+import { useHold } from '../useHold';
+
+const NONE: ReadonlySet<string> = new Set();
+
+/** Seat choosing and the hold, for one show. */
+function SeatPicker({ map, canBook }: { map: SeatMap; canBook: boolean }) {
+  const { status, user } = useSession();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [picked, setPicked] = useState(NONE);
+  const unpick = useCallback((seatIds: string[]) => {
+    setPicked((current) => new Set([...current].filter((id) => !seatIds.includes(id))));
+  }, []);
+  const hold = useHold(map.showId, { onUnavailable: unpick });
+  const isStaff = status === 'authenticated' && user?.role !== 'customer';
+  const isChoosing = canBook && !isStaff && !hold.active && !hold.isCreating;
+
+  // Someone else may take a seat while it is only picked. Not while our own request is out.
+  useEffect(() => {
+    if (hold.active || hold.isCreating) return;
+    const lost = map.seats
+      .filter(([id, , , , , , state]) => picked.has(id) && state !== SEAT_AVAILABLE)
+      .map(([id]) => id);
+    if (lost.length === 0) return;
+    unpick(lost);
+    toast.add({ title: 'A seat you picked was just taken', type: 'error' });
+  }, [map, picked, unpick, hold.active, hold.isCreating]);
+
+  const toggle = useCallback(
+    (seatId: string) => {
+      if (picked.has(seatId)) {
+        unpick([seatId]);
+      } else if (picked.size >= MAX_SEATS_PER_HOLD) {
+        toast.add({
+          title: `Choose at most ${String(MAX_SEATS_PER_HOLD)} seats`,
+          type: 'warning',
+        });
+      } else {
+        setPicked(new Set([...picked, seatId]));
+      }
+    },
+    [picked, unpick],
+  );
+
+  function onHold() {
+    if (status !== 'authenticated') {
+      void navigate('/login', { state: { from: location.pathname } });
+      return;
+    }
+    hold.create([...picked], {
+      onSuccess: () => {
+        setPicked(NONE);
+      },
+    });
+  }
+
+  const chosen = hold.active ? new Set(hold.active.hold.seats.map((seat) => seat.seatId)) : picked;
+
+  return (
+    <>
+      <SeatLegend map={map} />
+      <SeatGrid map={map} chosen={chosen} onToggle={isChoosing ? toggle : undefined} />
+      {canBook && (
+        // Stays in reach on a phone while the page scrolls.
+        <div data-bottom-bar className="sticky bottom-0 -mx-4 border-t bg-background px-4 py-3">
+          {isStaff ? (
+            <p className="text-sm">Sign in with a customer account to book seats.</p>
+          ) : hold.active ? (
+            <HoldPanel
+              active={hold.active}
+              onRelease={hold.release}
+              isReleasing={hold.isReleasing}
+            />
+          ) : (
+            <SelectionBar
+              map={map}
+              picked={picked}
+              onHold={onHold}
+              onClear={() => {
+                setPicked(NONE);
+              }}
+              disabled={status === 'restoring'}
+              isHolding={hold.isCreating}
+            />
+          )}
+        </div>
+      )}
+      <HoldExpiredDialog open={hold.expired} onClose={hold.dismissExpired} />
+    </>
+  );
+}
 
 export function SeatMapPage() {
   const { id = '' } = useParams();
@@ -54,7 +152,7 @@ export function SeatMapPage() {
       <p className="text-sm">
         {opensLater
           ? `Booking opens ${formatShowTime(show.data.salesOpenAt)}.`
-          : 'Availability updates every few seconds. Choosing seats is coming soon.'}
+          : 'Availability updates every few seconds.'}
       </p>
 
       {isWaking && <WakingNotice />}
@@ -78,10 +176,8 @@ export function SeatMapPage() {
       {data && data.seats.length === 0 && <p>This show has no seats on sale.</p>}
 
       {data && data.seats.length > 0 && (
-        <>
-          <SeatLegend map={data} />
-          <SeatGrid map={data} />
-        </>
+        // A new show starts with nothing picked or held.
+        <SeatPicker key={data.showId} map={data} canBook={!opensLater} />
       )}
     </section>
   );
