@@ -105,6 +105,37 @@ export function createSeatHoldingRepository(db: DbExecutor) {
         order by se.y, se.x`;
     },
 
+    /** Frees the seats of one hold, if their time is up. Returns the shows that changed. */
+    async releaseExpiredOfHold(holdId: string): Promise<string[]> {
+      const rows = await db.$queryRaw<{ show_id: string }[]>`
+        update show_seats
+        set status = 'available', hold_id = null, held_until = null, updated_at = now()
+        where hold_id = ${holdId}::uuid and status = 'held' and held_until < now()
+        returning show_id`;
+      return rows.map((row) => row.show_id);
+    },
+
+    /**
+     * Frees up to `limit` seats whose time is up, whatever their hold row says. Returns one show id
+     * per freed seat. Never waits for a lock, so it cannot deadlock with buyers.
+     */
+    async releaseExpired(limit: number): Promise<string[]> {
+      const rows = await db.$queryRaw<{ show_id: string }[]>`
+        with due as (
+          select show_id, seat_id from show_seats
+          where status = 'held' and held_until < now()
+          order by held_until
+          limit ${limit}
+          for update skip locked
+        )
+        update show_seats s
+        set status = 'available', hold_id = null, held_until = null, updated_at = now()
+        from due
+        where s.show_id = due.show_id and s.seat_id = due.seat_id
+        returning s.show_id`;
+      return rows.map((row) => row.show_id);
+    },
+
     /** Frees only what this hold still owns: a seat someone else has since claimed stays theirs. */
     release(showId: string, holdId: string): Promise<number> {
       return db.$executeRaw`

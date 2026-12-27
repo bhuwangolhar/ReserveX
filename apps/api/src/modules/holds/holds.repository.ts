@@ -69,6 +69,29 @@ export function createHoldsRepository(db: DbExecutor) {
       return row;
     },
 
+    /** Marks one hold expired if the database clock says it is due. Safe to repeat. */
+    async expireIfDue(holdId: string): Promise<void> {
+      await db.$executeRaw`
+        update seat_holds set status = 'expired'
+        where id = ${holdId}::uuid and status = 'active' and expires_at < now()`;
+    },
+
+    /**
+     * Marks up to `limit` due holds expired and returns how many. Rows another transaction is
+     * working on are skipped, not waited for: the next run finds them.
+     */
+    expireDue(limit: number): Promise<number> {
+      return db.$executeRaw`
+        with due as (
+          select id from seat_holds
+          where status = 'active' and expires_at < now()
+          order by expires_at
+          limit ${limit}
+          for update skip locked
+        )
+        update seat_holds h set status = 'expired' from due where h.id = due.id`;
+    },
+
     async markReleased(holdId: string): Promise<void> {
       await db.$executeRaw`update seat_holds set status = 'released' where id = ${holdId}::uuid`;
     },

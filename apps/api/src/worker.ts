@@ -1,7 +1,9 @@
+import { createRedisCacheStore } from './common/cache/redis-cache-store';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
 import { createShutdownHandler } from './common/shutdown';
 import { loadEnvOrExit } from './config/load-env';
+import { createDb, createPool } from './db/client';
 import { createJobQueue, startJobProcessing } from './jobs';
 
 const env = loadEnvOrExit();
@@ -12,11 +14,24 @@ if (!env.REDIS_URL) {
   process.exit(1);
 }
 
+const pool = createPool({ connectionString: env.DATABASE_URL, max: env.DB_POOL_MAX, logger });
+// Only to drop entries the API cached: both processes use the same Redis.
+const cache = env.CACHE_ENABLED ? createRedisCacheStore(env.REDIS_URL, logger) : undefined;
 const jobs = createJobQueue(env, logger);
-startJobProcessing(jobs, logger);
+startJobProcessing(jobs, { db: createDb(pool), logger, cache });
 logger.info('Worker started');
 
-const shutdown = createShutdownHandler({ logger, cleanups: [() => jobs.close()] });
+const shutdown = createShutdownHandler({
+  logger,
+  // Jobs first: a running one still needs the pool.
+  cleanups: [
+    async () => {
+      await jobs.close();
+      cache?.close();
+    },
+    () => pool.end(),
+  ],
+});
 process.on('SIGTERM', () => {
   void shutdown('SIGTERM');
 });

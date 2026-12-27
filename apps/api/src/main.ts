@@ -25,21 +25,22 @@ if (env.RUN_MIGRATIONS_ON_BOOT) {
 }
 
 const pool = createPool({ connectionString: env.DATABASE_URL, max: env.DB_POOL_MAX, logger });
-const jobs = createJobQueue(env, logger);
-// Without Redis there is no other process that could run them.
-if (env.RUN_WORKER_IN_API || !env.REDIS_URL) startJobProcessing(jobs, logger);
-const redisReadiness = env.REDIS_URL ? createRedisReadiness(env.REDIS_URL, logger) : undefined;
-
+const db = createDb(pool);
 function createCache() {
   if (!env.CACHE_ENABLED) return undefined;
   return env.REDIS_URL ? createRedisCacheStore(env.REDIS_URL, logger) : createMemoryCacheStore();
 }
 const cache = createCache();
+const jobs = createJobQueue(env, logger);
+// Without Redis there is no other process that could run them.
+if (env.RUN_WORKER_IN_API || !env.REDIS_URL) startJobProcessing(jobs, { db, logger, cache });
+const redisReadiness = env.REDIS_URL ? createRedisReadiness(env.REDIS_URL, logger) : undefined;
 
 const app = createApp({
   env,
   logger,
-  db: createDb(pool),
+  db,
+  jobs,
   ...(cache && { cache }),
   readinessChecks: [
     createDatabaseReadinessCheck(pool),
@@ -61,8 +62,9 @@ const shutdown = createShutdownHandler({
   cleanups: [
     async () => {
       redisReadiness?.close();
-      cache?.close();
+      // Jobs before the cache: a running one still drops cache entries.
       await jobs.close();
+      cache?.close();
     },
     async () => {
       await pool.end();
