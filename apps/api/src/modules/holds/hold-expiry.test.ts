@@ -8,7 +8,7 @@ import { createMemoryQueue } from '../../common/queue/memory-queue';
 import { createUnitOfWork } from '../../common/unit-of-work';
 import { createJobHandlers } from '../../jobs';
 import { createTestDatabase } from '../../test/database';
-import { createShowFixture } from '../../test/fixtures';
+import { createShowFixture, insertTestBooking } from '../../test/fixtures';
 import { buildSilentLogger, buildTestEnv } from '../../test/helpers';
 import { getTestRedisUrl } from '../../test/redis-url';
 import { signAccessToken } from '../auth';
@@ -193,11 +193,11 @@ describe('the sweeper', () => {
     const id = await hold([seatIds[0]!]);
     await expire(id);
     await database.pool.query(
-      `update show_seats set status = 'booked', booking_id = gen_random_uuid(),
+      `update show_seats set status = 'booked', booking_id = $2,
          hold_id = null, held_until = null where hold_id = $1`,
-      [id],
+      [id, await insertTestBooking(database.pool, showId)],
     );
-    await database.pool.query(`update seat_holds set status = 'converted'`);
+    await database.pool.query(`update seat_holds set status = 'converted' where id = $1`, [id]);
 
     await sweep();
 
@@ -205,7 +205,7 @@ describe('the sweeper', () => {
       `select count(*)::int as booked from show_seats where status = 'booked'`,
     );
     expect(rows).toEqual([{ booked: 1 }]);
-    await expect(stored()).resolves.toEqual({ held: 0, holds: ['converted'] });
+    await expect(stored()).resolves.toEqual({ held: 0, holds: ['converted', 'released'] });
     expect(onSeatsChanged).not.toHaveBeenCalled();
   });
 });

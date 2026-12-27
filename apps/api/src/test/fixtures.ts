@@ -67,3 +67,15 @@ export async function insertTestHold(pool: Pool, showId: string): Promise<string
   );
   return rows[0]!.id;
 }
+
+/** A confirmed booking for tests that mark a seat 'booked' by hand. Returns its id. */
+export async function insertTestBooking(pool: Pool, showId: string): Promise<string> {
+  const holdId = await insertTestHold(pool, showId);
+  const { rows } = await pool.query<{ id: string }>(
+    `insert into bookings (user_id, show_id, hold_id, status, total_paise, grace_until)
+     select user_id, show_id, id, 'confirmed', 100, expires_at from seat_holds where id = $1
+     returning id`,
+    [holdId],
+  );
+  return rows[0]!.id;
+}

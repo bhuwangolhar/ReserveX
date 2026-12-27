@@ -1,6 +1,6 @@
 import type { Hold } from '@reservex/shared';
 import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/app-error';
-import { createUnitOfWork, type DbExecutor } from '../../common/unit-of-work';
+import { createUnitOfWork, type DbExecutor, type Transaction } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
 import { createSeatHoldingRepository } from '../inventory';
 import { findSaleState } from '../shows';
@@ -32,17 +32,34 @@ async function toHold(db: DbExecutor, row: HoldRow): Promise<Hold> {
   };
 }
 
+/** For a module that acts on a hold inside its own transaction. Locks the row until commit. */
+export function lockOwnedHold(tx: Transaction, userId: string, holdId: string) {
+  return createHoldsRepository(tx).lockOwned(userId, holdId);
+}
+
+/** Frees the seats of an active hold that the caller has locked. */
+export async function releaseLockedHold(
+  tx: Transaction,
+  hold: { id: string; showId: string },
+): Promise<void> {
+  await createSeatHoldingRepository(tx).release(hold.showId, hold.id);
+  await createHoldsRepository(tx).markReleased(hold.id);
+}
+
 export function createHoldsService({
   db,
   ttlSeconds,
   onSeatsChanged,
   onHeld,
+  onRelease,
 }: {
   db: Database;
   ttlSeconds: number;
   onSeatsChanged: (showId: string) => Promise<void>;
   /** Called once a new hold is committed. */
   onHeld: (hold: Hold) => void;
+  /** Runs in the transaction that releases a hold. */
+  onRelease?: ((tx: Transaction, holdId: string) => Promise<void>) | undefined;
 }) {
   const unitOfWork = createUnitOfWork(db);
 
@@ -93,8 +110,8 @@ export function createHoldsService({
         }
         if (hold.status !== 'active') return undefined;
 
-        await createSeatHoldingRepository(tx).release(hold.showId, holdId);
-        await holds.markReleased(holdId);
+        await releaseLockedHold(tx, hold);
+        await onRelease?.(tx, holdId);
         return hold.showId;
       }, TRANSACTION);
 

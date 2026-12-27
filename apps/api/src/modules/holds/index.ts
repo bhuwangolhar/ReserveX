@@ -3,6 +3,7 @@ import { createIdempotency } from '../../common/idempotency/idempotency';
 import type { Logger } from 'pino';
 import { createRateLimiter } from '../../common/middleware/rate-limit';
 import type { JobQueue } from '../../common/queue/job-queue';
+import type { Transaction } from '../../common/unit-of-work';
 import type { Env } from '../../config/env';
 import type { Database } from '../../db/client';
 import { authUser, type AuthGuards } from '../auth';
@@ -12,6 +13,7 @@ import { createHoldsRouter } from './holds.routes';
 import { createHoldsService } from './holds.service';
 
 export { createHoldJobs, HOLD_SWEEP_EVERY_MS, HOLD_SWEEP_JOB } from './holds.jobs';
+export { lockOwnedHold, releaseLockedHold } from './holds.service';
 export { registerHoldPaths } from './holds.openapi';
 
 interface HoldsModuleDependencies {
@@ -23,6 +25,8 @@ interface HoldsModuleDependencies {
   jobs?: JobQueue | undefined;
   /** Called after seats are held or freed, once committed. */
   onSeatsChanged: (showId: string) => Promise<void>;
+  /** Runs in the transaction that releases a hold. */
+  onRelease?: (tx: Transaction, holdId: string) => Promise<void>;
 }
 
 export function createHoldsModule({
@@ -32,11 +36,13 @@ export function createHoldsModule({
   logger,
   jobs,
   onSeatsChanged,
+  onRelease,
 }: HoldsModuleDependencies): Router {
   const service = createHoldsService({
     db,
     ttlSeconds: env.HOLD_TTL_SECONDS,
     onSeatsChanged,
+    onRelease,
     onHeld: (hold) => {
       if (jobs) scheduleHoldExpiry(jobs, logger, hold);
     },

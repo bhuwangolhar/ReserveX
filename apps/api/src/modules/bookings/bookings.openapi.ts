@@ -1,0 +1,49 @@
+import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import {
+  bookingSchema,
+  createBookingSchema,
+  errorResponseSchema,
+  idParamsSchema,
+} from '@reservex/shared';
+import { z } from 'zod';
+import { jsonContent } from '../../common/openapi/json-content';
+
+const error = (description: string) => ({ description, ...jsonContent(errorResponseSchema) });
+const common = { tags: ['Bookings'], security: [{ bearerAuth: [] }] };
+const failures = {
+  401: error('Not signed in'),
+  403: error('Not a customer'),
+  404: error('Not found'),
+};
+const booking = (description: string) => ({ description, ...jsonContent(bookingSchema) });
+
+export function registerBookingPaths(registry: OpenAPIRegistry): void {
+  registry.registerPath({
+    ...common,
+    method: 'post',
+    path: '/api/v1/bookings',
+    summary: 'Book the held seats and create a payment order',
+    request: {
+      headers: z.object({ 'Idempotency-Key': z.string().min(8).max(200) }),
+      body: jsonContent(createBookingSchema),
+    },
+    responses: {
+      200: booking('This hold already had a booking'),
+      201: booking('Created'),
+      400: error('Invalid request'),
+      ...failures,
+      409: error('HOLD_NOT_ACTIVE or REQUEST_IN_PROGRESS'),
+      422: error('IDEMPOTENCY_KEY_REUSED'),
+      429: error('Too many requests'),
+      502: error('PAYMENT_PROVIDER_ERROR'),
+    },
+  });
+  registry.registerPath({
+    ...common,
+    method: 'get',
+    path: '/api/v1/bookings/{id}',
+    summary: 'Your booking',
+    request: { params: idParamsSchema },
+    responses: { 200: booking('OK'), ...failures },
+  });
+}

@@ -2,6 +2,9 @@ import {
   EVENT_CATEGORIES,
   EVENT_STATUSES,
   SEAT_STATUSES,
+  BOOKING_STATUSES,
+  PAYMENT_PROVIDERS,
+  PAYMENT_STATUSES,
   HOLD_STATUSES,
   SHOW_STATUSES,
   USER_ROLES,
@@ -128,6 +131,12 @@ describe('database constraints', () => {
     await expect(insert('paid')).rejects.toMatchObject({ constraint: 'ck_seat_holds_status' });
   });
 
+  it('rejects a booking_id that is no booking', async () => {
+    await expect(
+      run(`update show_seats set booking_id = gen_random_uuid() ${ONE_SEAT}`),
+    ).rejects.toMatchObject({ constraint: 'fk_show_seats_booking_id' });
+  });
+
   it('has the partial index on available seats', async () => {
     const { rows } = await run(
       `select indexdef from pg_indexes where indexname = 'idx_show_seats_show_id_available'`,
@@ -142,6 +151,9 @@ describe('database constraints', () => {
     ['ck_shows_status', SHOW_STATUSES],
     ['ck_show_seats_status', SEAT_STATUSES],
     ['ck_seat_holds_status', HOLD_STATUSES],
+    ['ck_bookings_status', BOOKING_STATUSES],
+    ['ck_payments_provider', PAYMENT_PROVIDERS],
+    ['ck_payments_status', PAYMENT_STATUSES],
   ])('keeps %s equal to the shared list', async (constraint, expected) => {
     const { rows } = await database.pool.query<{ definition: string }>(
       'select pg_get_constraintdef(oid) as definition from pg_constraint where conname = $1',

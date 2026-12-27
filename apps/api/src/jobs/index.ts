@@ -10,6 +10,7 @@ import type { JobHandlers, JobQueue } from '../common/queue/job-queue';
 import { createMemoryQueue } from '../common/queue/memory-queue';
 import type { Env } from '../config/env';
 import type { Database } from '../db/client';
+import { expireUnpaidBookings } from '../modules/bookings';
 import { createCatalogCache } from '../modules/catalog';
 import { createHoldJobs, HOLD_SWEEP_EVERY_MS, HOLD_SWEEP_JOB } from '../modules/holds';
 
@@ -37,6 +38,11 @@ export function createJobHandlers({ db, logger, cache }: JobDependencies): JobHa
   });
   return {
     ...holdJobs,
+    // One sweeper (B6.6): holds and seats first, then the bookings that were never paid.
+    async [HOLD_SWEEP_JOB](data) {
+      await holdJobs[HOLD_SWEEP_JOB]!(data);
+      await expireUnpaidBookings(db, logger);
+    },
     async [IDEMPOTENCY_CLEANUP_JOB]() {
       await createIdempotencyRepository(db).deleteExpired();
     },
