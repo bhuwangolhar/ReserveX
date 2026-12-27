@@ -1,4 +1,4 @@
-import type { BookingStatus, PaymentStatus, RefundStatus } from '@reservex/shared';
+import type { BookingStatus, PaymentProvider, PaymentStatus, RefundStatus } from '@reservex/shared';
 import type { DbExecutor } from '../../common/unit-of-work';
 
 export interface OrderRow {
@@ -131,11 +131,11 @@ export function createPaymentsRepository(db: DbExecutor) {
     },
 
     /** Orders of the last day whose payment we may have missed. */
-    async ordersToReconcile(limit: number): Promise<string[]> {
+    async ordersToReconcile(provider: PaymentProvider, limit: number): Promise<string[]> {
       const rows = await db.$queryRaw<{ orderId: string }[]>`
         select p.provider_order_id as "orderId"
         from payments p join bookings b on b.id = p.booking_id
-        where p.status in ('created', 'failed')
+        where p.provider = ${provider} and p.status in ('created', 'failed')
           and b.status in ('pending_payment', 'expired', 'cancelled')
           and p.created_at > now() - interval '24 hours'
           and p.created_at < now() - interval '1 minute'

@@ -316,3 +316,16 @@ model Refund {
 
   @@map("refunds")
 }
+
+/// Every verified webhook event, once. `processedAt` stays empty until handling succeeded.
+model PaymentEvent {
+  id              String    @id(map: "pk_payment_events") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider        String
+  providerEventId String    @unique(map: "uq_payment_events_provider_event_id") @map("provider_event_id")
+  type            String
+  payload         Json
+  processedAt     DateTime? @map("processed_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  @@map("payment_events")
+}

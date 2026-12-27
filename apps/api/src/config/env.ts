@@ -47,8 +47,13 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
-    // 'razorpay' is added together with its gateway.
-    PAYMENT_PROVIDER: z.enum(['fake']).default('fake'),
+    PAYMENT_PROVIDER: z.enum(['fake', 'razorpay']).default('fake'),
+    // Test-mode keys only: this project never moves real money.
+    RAZORPAY_KEY_ID: optional(z.string().startsWith('rzp_test_', 'must be a test-mode key')),
+    RAZORPAY_KEY_SECRET: optional(z.string().min(1)),
+    RAZORPAY_WEBHOOK_SECRET: optional(z.string().min(16)),
+    // Lets local scripts sign fake payments. Random when unset.
+    FAKE_GATEWAY_SECRET: optional(z.string().min(16)),
     EMAIL_PROVIDER: z.enum(['fake', 'smtp']).default('fake'),
     SMTP_HOST: optional(z.string().min(1)),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
@@ -67,6 +72,21 @@ export const envSchema = z
   .refine((env) => env.EMAIL_PROVIDER !== 'smtp' || env.SMTP_HOST !== undefined, {
     path: ['SMTP_HOST'],
     error: 'is required when EMAIL_PROVIDER=smtp',
+  })
+  .superRefine((env, context) => {
+    if (env.PAYMENT_PROVIDER !== 'razorpay') return;
+    for (const name of [
+      'RAZORPAY_KEY_ID',
+      'RAZORPAY_KEY_SECRET',
+      'RAZORPAY_WEBHOOK_SECRET',
+    ] as const) {
+      if (env[name] !== undefined) continue;
+      context.addIssue({
+        code: 'custom',
+        path: [name],
+        message: 'is required when PAYMENT_PROVIDER=razorpay',
+      });
+    }
   })
   .transform((env) => ({
     ...env,

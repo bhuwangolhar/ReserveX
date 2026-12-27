@@ -37,6 +37,7 @@ describe('API documentation', () => {
       '/api/v1/shows/{id}/holds',
       '/api/v1/shows/{id}/seats',
       '/api/v1/system/metadata/{key}',
+      '/api/v1/webhooks/razorpay',
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(
       expect.arrayContaining([

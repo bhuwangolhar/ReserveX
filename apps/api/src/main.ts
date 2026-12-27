@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { createMemoryCacheStore } from './common/cache/memory-cache-store';
 import { createRedisCacheStore } from './common/cache/redis-cache-store';
+import { createPaymentGateway } from './common/payments/create-payment-gateway';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
 import { createRedisReadiness } from './common/redis-readiness';
@@ -32,8 +33,11 @@ function createCache() {
 }
 const cache = createCache();
 const jobs = createJobQueue(env, logger);
+// One instance, so in-process jobs see what the routes did.
+const gateway = createPaymentGateway(env);
 // Without Redis there is no other process that could run them.
-if (env.RUN_WORKER_IN_API || !env.REDIS_URL) startJobProcessing(jobs, { db, logger, cache });
+if (env.RUN_WORKER_IN_API || !env.REDIS_URL)
+  startJobProcessing(jobs, { db, logger, cache, gateway });
 const redisReadiness = env.REDIS_URL ? createRedisReadiness(env.REDIS_URL, logger) : undefined;
 
 const app = createApp({
@@ -41,6 +45,7 @@ const app = createApp({
   logger,
   db,
   jobs,
+  gateway,
   ...(cache && { cache }),
   readinessChecks: [
     createDatabaseReadinessCheck(pool),

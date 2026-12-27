@@ -78,9 +78,14 @@ up, and a sweeper runs every minute to catch whatever a lost job or a sleeping h
 `RUN_WORKER_IN_API=true` or without Redis, both run inside the API; otherwise start
 `npm run worker -w @reservex/api`.
 
-`POST /bookings` turns a hold into a booking awaiting payment and opens a payment order (a fake
-gateway until Razorpay is connected). It and the hold request need an `Idempotency-Key`, so a retry
-never books twice.
+`POST /bookings` turns a hold into a booking awaiting payment and opens a payment order. It and the
+hold request need an `Idempotency-Key`, so a retry never books twice.
+
+A payment is confirmed by the checkout callback (`POST /bookings/:id/payment/verify`), by the signed
+webhook (`POST /webhooks/razorpay`) or by the reconcile job. All three end in one idempotent step, so
+a payment is applied once. A payment that arrives after the seats were taken is refunded.
+`PAYMENT_PROVIDER=fake` (default) needs no account; [docs/deploy.md](docs/deploy.md) covers Razorpay
+test mode.
 
 ## API docs
 

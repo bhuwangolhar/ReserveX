@@ -135,7 +135,7 @@ export function createPaymentsService({
 
     /** Asks the provider about open orders, for webhooks missed while the server slept. */
     async reconcile(): Promise<void> {
-      for (const providerOrderId of await payments.ordersToReconcile(BATCH)) {
+      for (const providerOrderId of await payments.ordersToReconcile(gateway.provider, BATCH)) {
         try {
           const attempts = await gateway.fetchOrderPayments(providerOrderId);
           const paid = attempts.find((attempt) => attempt.status === 'captured');

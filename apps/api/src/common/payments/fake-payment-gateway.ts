@@ -1,20 +1,11 @@
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { PaymentGateway, ProviderPayment, ProviderRefund } from './payment-gateway';
+import { hmacHex, sameSignature } from './signatures';
 
 export interface FakeGatewayOptions {
   /** Random by default, so nobody can forge a payment against a public demo. */
   keySecret?: string;
   webhookSecret?: string;
-}
-
-function hmac(secret: string, data: string | Buffer): string {
-  return createHmac('sha256', secret).update(data).digest('hex');
-}
-
-function sameSignature(expected: string, actual: string): boolean {
-  const a = Buffer.from(expected);
-  const b = Buffer.from(actual);
-  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 function assertPaise(amountPaise: number): void {
@@ -38,8 +29,8 @@ export function createFakePaymentGateway({
   }
 
   const signPayment = (providerOrderId: string, providerPaymentId: string): string =>
-    hmac(keySecret, `${providerOrderId}|${providerPaymentId}`);
-  const signWebhook = (rawBody: Buffer): string => hmac(webhookSecret, rawBody);
+    hmacHex(keySecret, `${providerOrderId}|${providerPaymentId}`);
+  const signWebhook = (rawBody: Buffer): string => hmacHex(webhookSecret, rawBody);
 
   return {
     provider: 'fake',
