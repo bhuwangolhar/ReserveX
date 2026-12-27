@@ -46,6 +46,11 @@ export async function releaseLockedHold(
   await createHoldsRepository(tx).markReleased(hold.id);
 }
 
+/** The hold became a booking. */
+export function convertHold(tx: Transaction, holdId: string): Promise<void> {
+  return createHoldsRepository(tx).markConverted(holdId);
+}
+
 export function createHoldsService({
   db,
   ttlSeconds,

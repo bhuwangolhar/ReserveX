@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import type { createBookingsController } from './bookings.controller';
-import { createRequest, idRequest } from './bookings.schemas';
+import { createRequest, idRequest, verifyRequest } from './bookings.schemas';
 
 export function createBookingsRouter(
   controller: ReturnType<typeof createBookingsController>,
@@ -12,6 +12,13 @@ export function createBookingsRouter(
 ): Router {
   const router = Router();
   router.post('/bookings', writeLimiter, ...customer, createRequest, idempotent, controller.create);
+  router.post(
+    '/bookings/:id/payment/verify',
+    writeLimiter,
+    ...customer,
+    verifyRequest,
+    controller.verifyPayment,
+  );
   router.get('/bookings/:id', ...customer, idRequest, controller.get);
   return router;
 }

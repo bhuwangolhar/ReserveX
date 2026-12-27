@@ -295,7 +295,24 @@ model Payment {
   updatedAt         DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
 
   booking Booking @relation(fields: [bookingId], references: [id], map: "fk_payments_booking_id")
+  refund  Refund?
 
   @@index([bookingId], map: "idx_payments_booking_id")
   @@map("payments")
+}
+
+// Full refunds only, so at most one per payment.
+model Refund {
+  id               String   @id(map: "pk_refunds") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  paymentId        String   @unique(map: "uq_refunds_payment_id") @map("payment_id") @db.Uuid
+  amountPaise      Int      @map("amount_paise")
+  status           String   @default("pending") @map("status")
+  providerRefundId String?  @unique(map: "uq_refunds_provider_refund_id") @map("provider_refund_id")
+  reason           String   @map("reason")
+  createdAt        DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  payment Payment @relation(fields: [paymentId], references: [id], map: "fk_refunds_payment_id")
+
+  @@map("refunds")
 }

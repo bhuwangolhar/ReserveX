@@ -13,7 +13,7 @@ import { createHoldsRouter } from './holds.routes';
 import { createHoldsService } from './holds.service';
 
 export { createHoldJobs, HOLD_SWEEP_EVERY_MS, HOLD_SWEEP_JOB } from './holds.jobs';
-export { lockOwnedHold, releaseLockedHold } from './holds.service';
+export { convertHold, lockOwnedHold, releaseLockedHold } from './holds.service';
 export { registerHoldPaths } from './holds.openapi';
 
 interface HoldsModuleDependencies {

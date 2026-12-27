@@ -136,6 +136,35 @@ export function createSeatHoldingRepository(db: DbExecutor) {
       return rows.map((row) => row.show_id);
     },
 
+    /**
+     * Books all of a booking's seats or none of them, in one statement. A seat qualifies if this
+     * hold still has it, or nobody does. Rows are locked in seat order, waiting if necessary: a
+     * paid booking must not lose a seat just because another request is looking at it.
+     */
+    async book(booking: {
+      id: string;
+      showId: string;
+      holdId: string;
+      seatIds: string[];
+    }): Promise<boolean> {
+      const booked = await db.$executeRaw`
+        with claimable as (
+          select seat_id from show_seats
+          where show_id = ${booking.showId}::uuid and seat_id = any(${booking.seatIds}::uuid[])
+            and (hold_id = ${booking.holdId}::uuid or status = 'available'
+                 or (status = 'held' and held_until < now()))
+          order by seat_id
+          for update
+        )
+        update show_seats s
+        set status = 'booked', booking_id = ${booking.id}::uuid, hold_id = null,
+            held_until = null, updated_at = now()
+        from claimable c
+        where s.show_id = ${booking.showId}::uuid and s.seat_id = c.seat_id
+          and (select count(*) from claimable) = ${booking.seatIds.length}::int`;
+      return booked === booking.seatIds.length;
+    },
+
     /** Frees only what this hold still owns: a seat someone else has since claimed stays theirs. */
     release(showId: string, holdId: string): Promise<number> {
       return db.$executeRaw`

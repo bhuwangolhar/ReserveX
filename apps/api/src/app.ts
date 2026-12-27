@@ -15,7 +15,7 @@ import type { JobQueue } from './common/queue/job-queue';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
 import { createAuthGuards, createAuthModule } from './modules/auth';
-import { cancelBookingOfHold, createBookingsModule } from './modules/bookings';
+import { cancelBookingOfHold, createBookingsModule, createPayments } from './modules/bookings';
 import { createCatalogCache, createCatalogModule } from './modules/catalog';
 import { createEventsModule } from './modules/events';
 import { createHoldsModule } from './modules/holds';
@@ -78,6 +78,7 @@ export function createApp({
     const catalogCache = createCatalogCache(cache, logger);
     const onChange = () => catalogCache.eventsChanged();
     const onSeatsChanged = (showId: string) => catalogCache.seatsChanged(showId);
+    const payments = createPayments({ db, gateway, logger, jobs, onSeatsChanged });
     app.use('/api/v1', createCatalogModule({ db, guards, cache: catalogCache }));
     app.use(
       '/api/v1',
@@ -91,7 +92,10 @@ export function createApp({
         onRelease: cancelBookingOfHold,
       }),
     );
-    app.use('/api/v1', createBookingsModule({ db, env, guards, logger, gateway, onSeatsChanged }));
+    app.use(
+      '/api/v1',
+      createBookingsModule({ db, env, guards, logger, gateway, payments, onSeatsChanged }),
+    );
     app.use(
       '/api/v1',
       createEventsModule({ db, guards, writeLimiter, countShows, onEventChanged: onChange }),

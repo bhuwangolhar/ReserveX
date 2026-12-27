@@ -15,3 +15,10 @@ export const paymentProviderError = (cause: unknown) =>
     message: 'The payment service did not respond. Your seats were released.',
     cause,
   });
+
+export const invalidSignature = () =>
+  new AppError({
+    statusCode: 400,
+    code: ERROR_CODES.INVALID_SIGNATURE,
+    message: 'The payment could not be verified',
+  });

@@ -6,6 +6,15 @@ export const createBookingSchema = z
   .strictObject({ holdId: z.uuid().toLowerCase() })
   .meta({ id: 'CreateBookingRequest' });
 
+/** The three values Razorpay Checkout hands to the browser, under their own names. */
+export const verifyPaymentSchema = z
+  .strictObject({
+    razorpay_payment_id: z.string().min(1).max(100),
+    razorpay_order_id: z.string().min(1).max(100),
+    razorpay_signature: z.string().min(1).max(200),
+  })
+  .meta({ id: 'VerifyPaymentRequest' });
+
 export const bookingSchema = z
   .object({
     id: z.uuid(),
@@ -37,4 +46,5 @@ export const bookingSchema = z
   .meta({ id: 'Booking' });
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
+export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;
 export type Booking = z.infer<typeof bookingSchema>;
