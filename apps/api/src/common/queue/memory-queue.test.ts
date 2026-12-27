@@ -51,3 +51,23 @@ describe('memory queue', () => {
     expect(handler).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('memory queue unschedule', () => {
+  it('stops a schedule, and ignores a name it does not know', async () => {
+    vi.useFakeTimers();
+    const queue = createMemoryQueue({ logger: buildSilentLogger() });
+    const handler = vi.fn(() => Promise.resolve());
+    queue.start({ tick: handler });
+    await queue.schedule('tick', 1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
+    const before = handler.mock.calls.length;
+
+    await queue.unschedule('tick');
+    await queue.unschedule('never-scheduled');
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(handler).toHaveBeenCalledTimes(before);
+    await queue.close();
+    vi.useRealTimers();
+  });
+});

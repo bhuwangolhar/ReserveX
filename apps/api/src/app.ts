@@ -9,6 +9,7 @@ import { errorHandler } from './common/middleware/error-handler';
 import { createHttpLogger } from './common/middleware/http-logger';
 import { notFoundHandler } from './common/middleware/not-found';
 import { createDocsRouter } from './common/openapi/docs-router';
+import type { JobQueue } from './common/queue/job-queue';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
 import { createAuthGuards, createAuthModule } from './modules/auth';
@@ -31,6 +32,7 @@ export interface AppDependencies {
   db?: Database;
   /** Without one the catalog reads the database every time. */
   cache?: CacheStore;
+  jobs?: JobQueue;
 }
 
 export function createApp({
@@ -39,6 +41,7 @@ export function createApp({
   readinessChecks = [],
   db,
   cache,
+  jobs,
 }: AppDependencies): Express {
   const app = express();
 
@@ -75,6 +78,8 @@ export function createApp({
         db,
         env,
         guards,
+        logger,
+        jobs,
         onSeatsChanged: (showId) => catalogCache.seatsChanged(showId),
       }),
     );

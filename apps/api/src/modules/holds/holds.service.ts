@@ -36,10 +36,13 @@ export function createHoldsService({
   db,
   ttlSeconds,
   onSeatsChanged,
+  onHeld,
 }: {
   db: Database;
   ttlSeconds: number;
   onSeatsChanged: (showId: string) => Promise<void>;
+  /** Called once a new hold is committed. */
+  onHeld: (hold: Hold) => void;
 }) {
   const unitOfWork = createUnitOfWork(db);
 
@@ -68,6 +71,7 @@ export function createHoldsService({
         return toHold(tx, row);
       }, TRANSACTION);
 
+      onHeld(hold);
       await onSeatsChanged(showId);
       return hold;
     },

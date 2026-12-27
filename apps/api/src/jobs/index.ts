@@ -1,12 +1,21 @@
 import type { Logger } from 'pino';
+import type { CacheStore } from '../common/cache/cache-store';
 import { createBullMqQueue } from '../common/queue/bullmq-queue';
 import type { JobHandlers, JobQueue } from '../common/queue/job-queue';
 import { createMemoryQueue } from '../common/queue/memory-queue';
 import type { Env } from '../config/env';
+import type { Database } from '../db/client';
+import { createCatalogCache } from '../modules/catalog';
+import { createHoldJobs, HOLD_SWEEP_EVERY_MS, HOLD_SWEEP_JOB } from '../modules/holds';
 
-/** Becomes the hold sweeper in Step 16; until then it proves the queue is being consumed. */
-export const HEARTBEAT_JOB = 'system.heartbeat';
-export const HEARTBEAT_EVERY_MS = 60_000;
+/** Schedules from earlier versions that may still be stored in Redis. */
+const RETIRED_SCHEDULES = ['system.heartbeat'];
+
+export interface JobDependencies {
+  db: Database;
+  logger: Logger;
+  cache?: CacheStore | undefined;
+}
 
 export function createJobQueue(env: Pick<Env, 'REDIS_URL'>, logger: Logger): JobQueue {
   return env.REDIS_URL
@@ -14,19 +23,24 @@ export function createJobQueue(env: Pick<Env, 'REDIS_URL'>, logger: Logger): Job
     : createMemoryQueue({ logger });
 }
 
-export function createJobHandlers(logger: Logger): JobHandlers {
-  return {
-    [HEARTBEAT_JOB]: () => {
-      logger.info({ job: HEARTBEAT_JOB }, 'Job completed');
-      return Promise.resolve();
-    },
-  };
+export function createJobHandlers({ db, logger, cache }: JobDependencies): JobHandlers {
+  const catalogCache = createCatalogCache(cache, logger);
+  return createHoldJobs({
+    db,
+    logger,
+    onSeatsChanged: (showId) => catalogCache.seatsChanged(showId),
+  });
 }
 
-export function startJobProcessing(queue: JobQueue, logger: Logger): void {
-  queue.start(createJobHandlers(logger));
-  // Not awaited: with Redis down this waits for a reconnect, and boot must not wait with it.
-  queue.schedule(HEARTBEAT_JOB, HEARTBEAT_EVERY_MS).catch((err: unknown) => {
-    logger.warn({ err }, 'Could not schedule jobs yet');
-  });
+export function startJobProcessing(queue: JobQueue, dependencies: JobDependencies): void {
+  const { logger } = dependencies;
+  const warn = (err: unknown) => {
+    logger.warn({ err }, 'Could not update job schedules yet');
+  };
+
+  queue.start(createJobHandlers(dependencies));
+  // Not awaited: with Redis down these wait for a reconnect, and boot must not wait with them.
+  // A schedule also runs at once, which catches up after the host has been asleep.
+  queue.schedule(HOLD_SWEEP_JOB, HOLD_SWEEP_EVERY_MS).catch(warn);
+  for (const name of RETIRED_SCHEDULES) queue.unschedule(name).catch(warn);
 }

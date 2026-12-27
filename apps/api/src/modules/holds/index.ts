@@ -1,18 +1,25 @@
 import type { Router } from 'express';
+import type { Logger } from 'pino';
 import { createRateLimiter } from '../../common/middleware/rate-limit';
+import type { JobQueue } from '../../common/queue/job-queue';
 import type { Env } from '../../config/env';
 import type { Database } from '../../db/client';
 import type { AuthGuards } from '../auth';
 import { createHoldsController } from './holds.controller';
+import { scheduleHoldExpiry } from './holds.jobs';
 import { createHoldsRouter } from './holds.routes';
 import { createHoldsService } from './holds.service';
 
+export { createHoldJobs, HOLD_SWEEP_EVERY_MS, HOLD_SWEEP_JOB } from './holds.jobs';
 export { registerHoldPaths } from './holds.openapi';
 
 interface HoldsModuleDependencies {
   db: Database;
   env: Pick<Env, 'HOLD_TTL_SECONDS' | 'HOLD_RATE_LIMIT_MAX'>;
   guards: AuthGuards;
+  logger: Logger;
+  /** Without a queue no expiry job is scheduled; lazy expiry still applies. */
+  jobs?: JobQueue | undefined;
   /** Called after seats are held or freed, once committed. */
   onSeatsChanged: (showId: string) => Promise<void>;
 }
@@ -21,9 +28,18 @@ export function createHoldsModule({
   db,
   env,
   guards,
+  logger,
+  jobs,
   onSeatsChanged,
 }: HoldsModuleDependencies): Router {
-  const service = createHoldsService({ db, ttlSeconds: env.HOLD_TTL_SECONDS, onSeatsChanged });
+  const service = createHoldsService({
+    db,
+    ttlSeconds: env.HOLD_TTL_SECONDS,
+    onSeatsChanged,
+    onHeld: (hold) => {
+      if (jobs) scheduleHoldExpiry(jobs, logger, hold);
+    },
+  });
   return createHoldsRouter(createHoldsController(service), {
     writeLimiter: createRateLimiter(env.HOLD_RATE_LIMIT_MAX),
     customer: [guards.requireAuth, guards.requireRole('customer')],

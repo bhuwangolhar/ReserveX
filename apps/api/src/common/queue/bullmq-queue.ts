@@ -85,6 +85,12 @@ export function createBullMqQueue({
       await upsert(name, everyMs);
     },
 
+    async unschedule(name) {
+      clearInterval(reassertTimers.get(name));
+      reassertTimers.delete(name);
+      await queue.removeJobScheduler(name);
+    },
+
     start(handlers) {
       workerConnection = new Redis(url, { maxRetriesPerRequest: null });
       workerConnection.on('error', logError);

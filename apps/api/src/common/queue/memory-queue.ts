@@ -79,6 +79,12 @@ export function createMemoryQueue({
       return Promise.resolve();
     },
 
+    unschedule(name) {
+      clearInterval(schedules.get(name));
+      schedules.delete(name);
+      return Promise.resolve();
+    },
+
     start(next) {
       handlers = next;
     },
