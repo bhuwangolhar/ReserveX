@@ -64,6 +64,8 @@ Creates the demo accounts, 3 venues, 10 events and 20 shows. Safe to repeat: it 
 | REDIS_URL              | internal Key Value URL (secret)             |
 | RUN_WORKER_IN_API      | true                                        |
 | CACHE_ENABLED          | true (default)                              |
+| HOLD_TTL_SECONDS       | 600 (default)                               |
+| HOLD_RATE_LIMIT_MAX    | 60 (default)                                |
 | PAYMENT_PROVIDER       | fake                                        |
 | EMAIL_PROVIDER         | fake (Render free blocks SMTP)              |
 

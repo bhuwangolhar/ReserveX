@@ -2,6 +2,7 @@ import {
   EVENT_CATEGORIES,
   EVENT_STATUSES,
   SEAT_STATUSES,
+  HOLD_STATUSES,
   SHOW_STATUSES,
   USER_ROLES,
 } from '@reservex/shared';
@@ -10,7 +11,7 @@ import { createUnitOfWork } from '../common/unit-of-work';
 import { generateShowInventory } from '../modules/inventory';
 import { createShowsRepository } from '../modules/shows';
 import { createTestDatabase } from '../test/database';
-import { createShowFixture } from '../test/fixtures';
+import { createShowFixture, FIXTURE_SHOW_ID, insertTestHold } from '../test/fixtures';
 
 const database = createTestDatabase();
 const run = (sql: string) => database.pool.query(sql);
@@ -98,12 +99,33 @@ describe('database constraints', () => {
   });
 
   it('allows a held seat with both fields and advances updated_at', async () => {
+    const holdId = await insertTestHold(database.pool, FIXTURE_SHOW_ID);
     const { rows } = await run(
-      `update show_seats set status = 'held', hold_id = gen_random_uuid(),
+      `update show_seats set status = 'held', hold_id = '${holdId}',
          held_until = now() + interval '5 minutes'
        ${ONE_SEAT} returning updated_at > (select created_at from shows limit 1) as advanced`,
     );
     expect(rows).toEqual([{ advanced: true }]);
+  });
+
+  it('rejects a hold_id that is no hold', async () => {
+    await expect(
+      run(`update show_seats set hold_id = gen_random_uuid() ${ONE_SEAT}`),
+    ).rejects.toMatchObject({ constraint: 'fk_show_seats_hold_id' });
+  });
+
+  it('allows one active hold per user per show, and any number of finished ones', async () => {
+    const insert = (status: string) =>
+      run(`insert into seat_holds (user_id, show_id, status, expires_at)
+           select id, '${FIXTURE_SHOW_ID}', '${status}', now() + interval '1 minute'
+           from users limit 1`);
+    await insert('released');
+    await insert('released');
+    await insert('active');
+    await expect(insert('active')).rejects.toMatchObject({
+      constraint: 'uq_seat_holds_user_id_show_id_active',
+    });
+    await expect(insert('paid')).rejects.toMatchObject({ constraint: 'ck_seat_holds_status' });
   });
 
   it('has the partial index on available seats', async () => {
@@ -119,6 +141,7 @@ describe('database constraints', () => {
     ['ck_events_category', EVENT_CATEGORIES],
     ['ck_shows_status', SHOW_STATUSES],
     ['ck_show_seats_status', SEAT_STATUSES],
+    ['ck_seat_holds_status', HOLD_STATUSES],
   ])('keeps %s equal to the shared list', async (constraint, expected) => {
     const { rows } = await database.pool.query<{ definition: string }>(
       'select pg_get_constraintdef(oid) as definition from pg_constraint where conname = $1',

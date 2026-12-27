@@ -11,6 +11,7 @@ import { createRefreshCookie } from './refresh-cookie';
 
 export { authUser, createAuthGuards, type AuthGuards } from './auth.guards';
 export { registerAuthPaths } from './auth.openapi';
+export { signAccessToken } from './access-token';
 
 const SESSION_REQUESTS_PER_WINDOW = 100;
 

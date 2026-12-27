@@ -1,3 +1,4 @@
+import { registerHoldPaths } from './modules/holds';
 import { OpenApiGeneratorV31, OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { registerAuthPaths } from './modules/auth';
 import { registerCatalogPaths } from './modules/catalog';
@@ -14,6 +15,7 @@ export function buildOpenApiDocument() {
   registerCatalogPaths(registry);
   registerEventPaths(registry);
   registerShowPaths(registry);
+  registerHoldPaths(registry);
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
     info: { title: 'ReserveX API', version: '0.1.0' },

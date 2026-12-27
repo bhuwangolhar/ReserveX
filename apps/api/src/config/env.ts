@@ -55,6 +55,10 @@ export const envSchema = z
     EMAIL_FROM: z.string().min(1).default('ReserveX <tickets@reservex.local>'),
     JWT_ACCESS_SECRET: z.string({ error: 'is required' }).min(32, 'must be at least 32 characters'),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+    // How long chosen seats stay reserved before payment.
+    HOLD_TTL_SECONDS: z.coerce.number().int().min(5).max(1800).default(600),
+    // Hold and release requests per client IP in 15 minutes.
+    HOLD_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
     // Register and login attempts per client IP in 15 minutes.
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
     // Only the seed script needs it.

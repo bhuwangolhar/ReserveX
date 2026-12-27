@@ -50,3 +50,59 @@ export function createInventoryRepository(db: DbExecutor) {
     },
   };
 }
+
+export interface HeldSeatRow {
+  seat_id: string;
+  section_name: string;
+  row_label: string;
+  seat_number: number;
+  price_paise: number;
+}
+
+/** The seat transitions of a hold. Each is one conditional statement, never read-then-write (I1). */
+export function createSeatHoldingRepository(db: DbExecutor) {
+  return {
+    /**
+     * Claims every listed seat that is free or whose hold has run out (I5), and returns their ids.
+     * Rows are locked in seat order. SKIP LOCKED passes over a seat another transaction is
+     * claiming, so a contender fails at once: it never queues and cannot deadlock.
+     */
+    async claim(
+      showId: string,
+      seatIds: string[],
+      holdId: string,
+      ttlSeconds: number,
+    ): Promise<string[]> {
+      const rows = await db.$queryRaw<{ seat_id: string }[]>`
+        with candidates as (
+          select seat_id from show_seats
+          where show_id = ${showId}::uuid and seat_id = any(${seatIds}::uuid[])
+            and (status = 'available' or (status = 'held' and held_until < now()))
+          order by seat_id
+          for update skip locked
+        )
+        update show_seats s
+        set status = 'held', hold_id = ${holdId}::uuid,
+            held_until = now() + (${ttlSeconds}::int * interval '1 second'), updated_at = now()
+        from candidates c
+        where s.show_id = ${showId}::uuid and s.seat_id = c.seat_id
+        returning s.seat_id`;
+      return rows.map((row) => row.seat_id);
+    },
+
+    /** How many of these ids are seats of this show at all. */
+    async countInShow(showId: string, seatIds: string[]): Promise<number> {
+      return db.showSeat.count({ where: { showId, seatId: { in: seatIds } } });
+    },
+
+    listHeld(showId: string, holdId: string) {
+      return db.$queryRaw<HeldSeatRow[]>`
+        select ss.seat_id, sc.name as section_name, se.row_label, se.seat_number, ss.price_paise
+        from show_seats ss
+        join seats se on se.id = ss.seat_id
+        join sections sc on sc.id = se.section_id
+        where ss.show_id = ${showId}::uuid and ss.hold_id = ${holdId}::uuid and ss.status = 'held'
+        order by se.y, se.x`;
+    },
+  };
+}

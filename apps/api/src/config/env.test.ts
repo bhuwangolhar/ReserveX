@@ -20,6 +20,8 @@ describe('parseEnv', () => {
       RUN_MIGRATIONS_ON_BOOT: false,
       RUN_WORKER_IN_API: false,
       CACHE_ENABLED: true,
+      HOLD_TTL_SECONDS: 600,
+      HOLD_RATE_LIMIT_MAX: 60,
       PAYMENT_PROVIDER: 'fake',
       EMAIL_PROVIDER: 'fake',
       SMTP_PORT: 1025,

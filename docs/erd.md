@@ -13,6 +13,9 @@ erDiagram
   sections ||--o{ price_tiers : "priced by"
   shows ||--o{ show_seats : "inventory of"
   seats ||--o{ show_seats : "sold as"
+  users ||--o{ seat_holds : makes
+  shows ||--o{ seat_holds : "held for"
+  seat_holds |o--o{ show_seats : reserves
 
   users {
     uuid id PK
@@ -87,6 +90,13 @@ erDiagram
     uuid booking_id "FK from Step 18"
     timestamptz held_until
     int price_paise
+  }
+  seat_holds {
+    uuid id PK
+    uuid user_id FK
+    uuid show_id FK
+    text status "active, converted, released, expired"
+    timestamptz expires_at
   }
 ```
 

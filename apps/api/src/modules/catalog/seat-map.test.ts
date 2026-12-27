@@ -6,6 +6,7 @@ import { createMemoryCacheStore } from '../../common/cache/memory-cache-store';
 import { DEMO_USERS } from '../../db/seeds/seed-data';
 import { seedDatabase } from '../../db/seeds/seed-database';
 import { createTestDatabase } from '../../test/database';
+import { insertTestHold } from '../../test/fixtures';
 import { buildSilentLogger, buildTestEnv } from '../../test/helpers';
 
 const database = createTestDatabase();
@@ -37,7 +38,11 @@ function setSeat(seatId: string, assignments: string) {
   );
 }
 
-const HELD = `status = 'held', hold_id = gen_random_uuid(), held_until = now() + interval '5 minutes'`;
+/** The assignments that make a seat held, with a real seat_holds row behind them. */
+async function heldColumns(until = `now() + interval '5 minutes'`) {
+  const holdId = await insertTestHold(database.pool, SHOW);
+  return `status = 'held', hold_id = '${holdId}', held_until = ${until}`;
+}
 
 describe('GET /shows/:id/seats', () => {
   it('returns every seat of the hall with its section price', async () => {
@@ -55,8 +60,8 @@ describe('GET /shows/:id/seats', () => {
 
   it('shows held and booked seats as taken, and an expired hold as free', async () => {
     const [held, expired, booked, blocked] = (await seatMap()).seats.map((seat) => seat[0]);
-    await setSeat(held!, HELD);
-    await setSeat(expired!, HELD.replace("+ interval '5 minutes'", "- interval '1 second'"));
+    await setSeat(held!, await heldColumns());
+    await setSeat(expired!, await heldColumns(`now() - interval '1 second'`));
     await setSeat(booked!, `status = 'booked', booking_id = gen_random_uuid()`);
     await setSeat(blocked!, `status = 'blocked'`);
 
@@ -75,7 +80,7 @@ describe('GET /shows/:id/seats', () => {
     const again = await request(uncached).get(path).set('If-None-Match', etag).expect(304);
     expect(again.text).toBeFalsy();
 
-    await setSeat(seatMapSchema.parse(first.body).seats[0]![0], HELD);
+    await setSeat(seatMapSchema.parse(first.body).seats[0]![0], await heldColumns());
     const changed = await request(uncached).get(path).set('If-None-Match', etag).expect(200);
     expect(changed.get('ETag')).not.toBe(etag);
   });
@@ -83,7 +88,7 @@ describe('GET /shows/:id/seats', () => {
   it('serves a repeated poll from the cache', async () => {
     const app = cachedApp();
     const before = await seatMap(app);
-    await setSeat(before.seats[0]![0], HELD);
+    await setSeat(before.seats[0]![0], await heldColumns());
 
     expect((await seatMap(app)).seats[0]![6]).toBe(SEAT_AVAILABLE);
     expect((await seatMap()).seats[0]![6]).toBe(SEAT_TAKEN);
