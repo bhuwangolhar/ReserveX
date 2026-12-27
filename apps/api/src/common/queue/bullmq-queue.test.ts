@@ -97,3 +97,20 @@ describe('Redis readiness', () => {
     dead.close();
   });
 });
+
+describe('BullMQ queue unschedule (real Redis)', () => {
+  it('removes a stored schedule', async () => {
+    const prefix = `test-${crypto.randomUUID()}`;
+    const queue = createBullMqQueue({ url, logger: buildSilentLogger(), prefix });
+    queues.push(queue);
+    const redis = new Redis(url);
+    const schedulers = () => redis.zcard(`${prefix}:jobs:repeat`);
+    await queue.schedule('tick', 60_000);
+    await expect(schedulers()).resolves.toBe(1);
+
+    await queue.unschedule('tick');
+
+    await expect(schedulers()).resolves.toBe(0);
+    redis.disconnect();
+  });
+});

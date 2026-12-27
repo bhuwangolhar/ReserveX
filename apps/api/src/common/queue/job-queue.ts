@@ -20,6 +20,8 @@ export interface JobQueue {
   enqueue(name: string, data: unknown, options?: EnqueueOptions): Promise<void>;
   /** Runs `name` now and then every `everyMs`. Calling it again replaces the schedule. */
   schedule(name: string, everyMs: number): Promise<void>;
+  /** Removes a schedule. Unknown names are ignored. */
+  unschedule(name: string): Promise<void>;
   /** Starts consuming. Producers never call this. */
   start(handlers: JobHandlers): void;
   close(): Promise<void>;
