@@ -56,7 +56,8 @@ describe('EventListPage', () => {
 
     expect(await screen.findByText('No events match these filters.')).toBeTruthy();
     expect(router.state.location.search).toBe('?city=Pune&date=2027-01-05');
-    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(
+    const requestUrl = new URL(String(fetchMock.mock.calls.at(-1)?.[0]), window.location.origin);
+    expect(`${requestUrl.pathname}${requestUrl.search}`).toBe(
       '/api/v1/events?city=Pune&from=2027-01-05T00%3A00%3A00%2B05%3A30',
     );
   });
