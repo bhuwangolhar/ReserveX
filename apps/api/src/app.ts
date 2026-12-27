@@ -14,6 +14,7 @@ import type { Database } from './db/client';
 import { createAuthGuards, createAuthModule } from './modules/auth';
 import { createCatalogCache, createCatalogModule } from './modules/catalog';
 import { createEventsModule } from './modules/events';
+import { createHoldsModule } from './modules/holds';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
 import { countShows, createShowsModule } from './modules/shows';
 import { createSystemModule } from './modules/system';
@@ -68,6 +69,15 @@ export function createApp({
     const catalogCache = createCatalogCache(cache, logger);
     const onChange = () => catalogCache.eventsChanged();
     app.use('/api/v1', createCatalogModule({ db, guards, cache: catalogCache }));
+    app.use(
+      '/api/v1',
+      createHoldsModule({
+        db,
+        env,
+        guards,
+        onSeatsChanged: (showId) => catalogCache.seatsChanged(showId),
+      }),
+    );
     app.use(
       '/api/v1',
       createEventsModule({ db, guards, writeLimiter, countShows, onEventChanged: onChange }),

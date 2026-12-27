@@ -8,6 +8,7 @@ import { createShowsRouter } from './shows.routes';
 import { createShowsService } from './shows.service';
 
 export { createShowsRepository, type NewShow, type ShowTimes } from './shows.repository';
+export { findSaleState, type SaleState } from './shows.repository';
 export { registerShowPaths } from './shows.openapi';
 
 export const countShows = (tx: Transaction, eventId: string) =>

@@ -69,3 +69,22 @@ export function createShowsRepository(db: DbExecutor) {
     },
   };
 }
+
+export interface SaleState {
+  salesOpenAt: Date;
+  isOpen: boolean;
+}
+
+/** Undefined unless the public can see the show. The database clock decides whether sales opened. */
+export async function findSaleState(
+  db: DbExecutor,
+  showId: string,
+): Promise<SaleState | undefined> {
+  const [row] = await db.$queryRaw<SaleState[]>`
+    select s.sales_open_at as "salesOpenAt", s.sales_open_at <= now() as "isOpen"
+    from shows s
+    join events e on e.id = s.event_id and e.status = 'published'
+    where s.id = ${showId}::uuid
+      and s.status in ('scheduled', 'on_sale', 'sold_out') and s.starts_at > now()`;
+  return row;
+}

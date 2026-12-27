@@ -8,4 +8,5 @@ export * from './contracts/domain';
 export * from './contracts/venue-layout';
 export * from './contracts/auth';
 export * from './contracts/catalog';
+export * from './contracts/hold';
 export * from './demo';

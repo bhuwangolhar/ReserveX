@@ -1,0 +1,76 @@
+import type { HoldStatus } from '@reservex/shared';
+import type { DbExecutor } from '../../common/unit-of-work';
+
+export interface HoldRow {
+  id: string;
+  showId: string;
+  status: HoldStatus;
+  expiresAt: Date;
+  serverTime: Date;
+}
+
+/** seat_holds. All times come from the database clock. */
+export function createHoldsRepository(db: DbExecutor) {
+  return {
+    /** Marks a hold that ran out, so it no longer blocks a new one. */
+    async expireStale(userId: string, showId: string): Promise<void> {
+      await db.$executeRaw`
+        update seat_holds set status = 'expired'
+        where user_id = ${userId}::uuid and show_id = ${showId}::uuid
+          and status = 'active' and expires_at < now()`;
+    },
+
+    /**
+     * Undefined if this user already has an active hold for the show. A second request running at
+     * the same time waits on the unique index and then gets undefined too.
+     */
+    async insertActive(
+      userId: string,
+      showId: string,
+      ttlSeconds: number,
+    ): Promise<HoldRow | undefined> {
+      const [row] = await db.$queryRaw<HoldRow[]>`
+        insert into seat_holds (user_id, show_id, expires_at)
+        values (${userId}::uuid, ${showId}::uuid,
+                now() + (${ttlSeconds}::int * interval '1 second'))
+        on conflict (user_id, show_id) where status = 'active' do nothing
+        returning id, show_id as "showId", status, expires_at as "expiresAt",
+                  now() as "serverTime"`;
+      return row;
+    },
+
+    async findActiveId(userId: string, showId: string): Promise<string | undefined> {
+      const row = await db.seatHold.findFirst({
+        where: { userId, showId, status: 'active' },
+        select: { id: true },
+      });
+      return row?.id;
+    },
+
+    /** Another user's hold does not exist. An active hold past its time reads as expired. */
+    async findOwned(userId: string, holdId: string): Promise<HoldRow | undefined> {
+      const [row] = await db.$queryRaw<HoldRow[]>`
+        select id, show_id as "showId",
+               case when status = 'active' and expires_at < now() then 'expired'
+                    else status end as status,
+               expires_at as "expiresAt", now() as "serverTime"
+        from seat_holds
+        where id = ${holdId}::uuid and user_id = ${userId}::uuid`;
+      return row;
+    },
+
+    /** Like findOwned, but locks the row until commit. */
+    async lockOwned(userId: string, holdId: string): Promise<HoldRow | undefined> {
+      const [row] = await db.$queryRaw<HoldRow[]>`
+        select id, show_id as "showId", status, expires_at as "expiresAt", now() as "serverTime"
+        from seat_holds
+        where id = ${holdId}::uuid and user_id = ${userId}::uuid
+        for update`;
+      return row;
+    },
+
+    async markReleased(holdId: string): Promise<void> {
+      await db.$executeRaw`update seat_holds set status = 'released' where id = ${holdId}::uuid`;
+    },
+  };
+}

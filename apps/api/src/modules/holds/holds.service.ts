@@ -1,0 +1,100 @@
+import type { Hold } from '@reservex/shared';
+import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/app-error';
+import { createUnitOfWork, type DbExecutor } from '../../common/unit-of-work';
+import type { Database } from '../../db/client';
+import { createSeatHoldingRepository } from '../inventory';
+import { findSaleState } from '../shows';
+import { holdAlreadyActive, salesNotOpen, seatsUnavailable } from './holds.errors';
+import { createHoldsRepository, type HoldRow } from './holds.repository';
+
+/** Under a rush, wait this long for a pooled connection rather than Prisma's 2 s. */
+const TRANSACTION = { maxWait: 5_000, timeout: 10_000 };
+
+async function toHold(db: DbExecutor, row: HoldRow): Promise<Hold> {
+  const seats =
+    row.status === 'active'
+      ? await createSeatHoldingRepository(db).listHeld(row.showId, row.id)
+      : [];
+  return {
+    id: row.id,
+    showId: row.showId,
+    status: row.status,
+    expiresAt: row.expiresAt.toISOString(),
+    serverTime: row.serverTime.toISOString(),
+    seats: seats.map((seat) => ({
+      seatId: seat.seat_id,
+      sectionName: seat.section_name,
+      rowLabel: seat.row_label,
+      seatNumber: seat.seat_number,
+      pricePaise: seat.price_paise,
+    })),
+    totalPaise: seats.reduce((sum, seat) => sum + seat.price_paise, 0),
+  };
+}
+
+export function createHoldsService({
+  db,
+  ttlSeconds,
+  onSeatsChanged,
+}: {
+  db: Database;
+  ttlSeconds: number;
+  onSeatsChanged: (showId: string) => Promise<void>;
+}) {
+  const unitOfWork = createUnitOfWork(db);
+
+  return {
+    /** All the seats or none of them: any failure rolls the whole transaction back. */
+    async create(userId: string, showId: string, seatIds: string[]): Promise<Hold> {
+      const hold = await unitOfWork(async (tx) => {
+        const sale = await findSaleState(tx, showId);
+        if (!sale) throw new NotFoundError('Show not found');
+        if (!sale.isOpen) throw salesNotOpen(sale.salesOpenAt);
+
+        const holds = createHoldsRepository(tx);
+        await holds.expireStale(userId, showId);
+        // Before the seats: show_seats.hold_id refers to it, and it settles "one per user".
+        const row = await holds.insertActive(userId, showId, ttlSeconds);
+        if (!row) throw holdAlreadyActive(await holds.findActiveId(userId, showId));
+
+        const seats = createSeatHoldingRepository(tx);
+        const claimed = new Set(await seats.claim(showId, seatIds, row.id, ttlSeconds));
+        if (claimed.size !== seatIds.length) {
+          if ((await seats.countInShow(showId, seatIds)) !== seatIds.length) {
+            throw new UnprocessableError('Some seats are not part of this show');
+          }
+          throw seatsUnavailable(seatIds.filter((id) => !claimed.has(id)));
+        }
+        return toHold(tx, row);
+      }, TRANSACTION);
+
+      await onSeatsChanged(showId);
+      return hold;
+    },
+
+    async get(userId: string, holdId: string): Promise<Hold> {
+      const row = await createHoldsRepository(db).findOwned(userId, holdId);
+      if (!row) throw new NotFoundError('Hold not found');
+      return toHold(db, row);
+    },
+
+    /** Releasing twice, or after it ran out, succeeds: the seats are not held either way. */
+    async release(userId: string, holdId: string): Promise<void> {
+      const changedShow = await unitOfWork(async (tx) => {
+        const holds = createHoldsRepository(tx);
+        const hold = await holds.lockOwned(userId, holdId);
+        if (!hold) throw new NotFoundError('Hold not found');
+        if (hold.status === 'converted') {
+          throw new ConflictError('These seats are already booked');
+        }
+        if (hold.status !== 'active') return undefined;
+
+        await createSeatHoldingRepository(tx).release(hold.showId, holdId);
+        await holds.markReleased(holdId);
+        return hold.showId;
+      }, TRANSACTION);
+
+      if (changedShow) await onSeatsChanged(changedShow);
+    },
+  };
+}

@@ -1,3 +1,4 @@
+import type { Pool } from 'pg';
 import type { VenueLayoutInput } from '@reservex/shared';
 import type { Transaction } from '../common/unit-of-work';
 import { createEventsRepository } from '../modules/events';
@@ -53,4 +54,16 @@ export async function createShowFixture(tx: Transaction) {
   });
 
   return { showId: FIXTURE_SHOW_ID, venueId: venue.id, sections: venue.sections };
+}
+
+/** A seat_holds row for tests that put a seat into 'held' by hand. Returns its id. */
+export async function insertTestHold(pool: Pool, showId: string): Promise<string> {
+  // 'released', so that one user can own any number of them.
+  const { rows } = await pool.query<{ id: string }>(
+    `insert into seat_holds (user_id, show_id, status, expires_at)
+     select id, $1, 'released', now() + interval '5 minutes' from users limit 1
+     returning id`,
+    [showId],
+  );
+  return rows[0]!.id;
 }

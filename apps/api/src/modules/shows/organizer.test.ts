@@ -5,6 +5,7 @@ import { createApp } from '../../app';
 import { hashPassword } from '../../common/password';
 import { createUnitOfWork } from '../../common/unit-of-work';
 import { createTestDatabase } from '../../test/database';
+import { insertTestHold } from '../../test/fixtures';
 import { createShowFixture } from '../../test/fixtures';
 import { buildSilentLogger, buildTestEnv } from '../../test/helpers';
 import { createUsersRepository } from '../users';
@@ -88,11 +89,11 @@ async function createShow(eventId: string) {
 const detail = async (eventId: string) =>
   organizerEventSchema.parse((await call('get', `/events/${eventId}`, owner).expect(200)).body);
 
-const holdOneSeat = (showId: string, until = `now() + interval '5 minutes'`) =>
+const holdOneSeat = async (showId: string, until = `now() + interval '5 minutes'`) =>
   database.pool.query(
-    `update show_seats set status = 'held', hold_id = gen_random_uuid(), held_until = ${until}
+    `update show_seats set status = 'held', hold_id = $2, held_until = ${until}
      where show_id = $1 and seat_id = (select seat_id from show_seats where show_id = $1 limit 1)`,
-    [showId],
+    [showId, await insertTestHold(database.pool, showId)],
   );
 
 describe('access', () => {
@@ -254,7 +255,9 @@ describe('shows', () => {
     const eventId = await createEvent();
     const { id } = await createShow(eventId);
     await holdOneSeat(id, `now() - interval '1 second'`);
-    await call('delete', `/shows/${id}`, owner).expect(204);
+    const { shows } = await detail(eventId);
+    const prices = shows[0]!.prices.map((price) => ({ ...price, pricePaise: 70_000 }));
+    await call('patch', `/shows/${id}`, owner, { prices }).expect(204);
   });
 
   it('cannot delete a show of a published event', async () => {

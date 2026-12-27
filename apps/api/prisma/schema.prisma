@@ -35,6 +35,7 @@ model User {
 
   events        Event[]
   refreshTokens RefreshToken[]
+  seatHolds     SeatHold[]
 
   @@map("users")
 }
@@ -132,6 +133,7 @@ model Show {
   venue      Venue       @relation(fields: [venueId], references: [id], map: "fk_shows_venue_id")
   priceTiers PriceTier[]
   showSeats  ShowSeat[]
+  seatHolds  SeatHold[]
 
   @@index([eventId, startsAt], map: "idx_shows_event_id_starts_at")
   @@index([venueId], map: "idx_shows_venue_id")
@@ -159,18 +161,20 @@ model ShowSeat {
   showId     String    @map("show_id") @db.Uuid
   seatId     String    @map("seat_id") @db.Uuid
   status     String    @default("available") @map("status")
-  // Foreign keys follow with seat_holds (Step 15) and bookings (Step 18).
+  // The bookings foreign key follows in Step 18.
   holdId     String?   @map("hold_id") @db.Uuid
   bookingId  String?   @map("booking_id") @db.Uuid
   heldUntil  DateTime? @map("held_until") @db.Timestamptz(6)
   pricePaise Int       @map("price_paise")
   updatedAt  DateTime  @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
 
-  show Show @relation(fields: [showId], references: [id], map: "fk_show_seats_show_id")
-  seat Seat @relation(fields: [seatId], references: [id], map: "fk_show_seats_seat_id")
+  show Show      @relation(fields: [showId], references: [id], map: "fk_show_seats_show_id")
+  seat Seat      @relation(fields: [seatId], references: [id], map: "fk_show_seats_seat_id")
+  hold SeatHold? @relation(fields: [holdId], references: [id], onDelete: Restrict, map: "fk_show_seats_hold_id")
 
   @@id([showId, seatId], map: "pk_show_seats")
   @@index([seatId], map: "idx_show_seats_seat_id")
+  @@index([holdId], map: "idx_show_seats_hold_id")
   @@map("show_seats")
 }
 
@@ -189,4 +193,22 @@ model RefreshToken {
   @@index([userId], map: "idx_refresh_tokens_user_id")
   @@index([familyId], map: "idx_refresh_tokens_family_id")
   @@map("refresh_tokens")
+}
+
+// One active hold per user per show: a partial unique index, hand-written in the migration.
+model SeatHold {
+  id        String   @id(map: "pk_seat_holds") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  showId    String   @map("show_id") @db.Uuid
+  status    String   @default("active") @map("status")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  user      User       @relation(fields: [userId], references: [id], map: "fk_seat_holds_user_id")
+  show      Show       @relation(fields: [showId], references: [id], map: "fk_seat_holds_show_id")
+  showSeats ShowSeat[]
+
+  @@index([userId], map: "idx_seat_holds_user_id")
+  @@index([showId], map: "idx_seat_holds_show_id")
+  @@map("seat_holds")
 }
