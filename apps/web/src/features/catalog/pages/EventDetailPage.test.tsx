@@ -32,6 +32,9 @@ describe('EventDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Night of Strings' })).toBeTruthy();
     expect(screen.getByText('City Hall, Pune')).toBeTruthy();
     expect(screen.getByText('From ₹299')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'View seats' }).getAttribute('href')).toBe(
+      '/shows/0192f000-0000-7000-8000-000000000010',
+    );
   });
 
   it('says so when the event does not exist', async () => {

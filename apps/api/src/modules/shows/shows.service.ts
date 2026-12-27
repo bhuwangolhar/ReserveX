@@ -62,13 +62,13 @@ async function lockOwnedShow(tx: Transaction, organizerId: string, showId: strin
   return { event, show };
 }
 
-export function createShowsService(db: Database) {
+export function createShowsService(db: Database, onShowChanged: (showId: string) => Promise<void>) {
   const unitOfWork = createUnitOfWork(db);
 
   return {
     /** The show, its prices and every seat of its inventory, or nothing. */
-    create(organizerId: string, eventId: string, input: CreateShowInput) {
-      return unitOfWork(async (tx) => {
+    async create(organizerId: string, eventId: string, input: CreateShowInput) {
+      const created = await unitOfWork(async (tx) => {
         const event = await lockOwnedEvent(tx, organizerId, eventId);
         if (event.status === 'cancelled') throw new ConflictError('The event is cancelled');
 
@@ -93,6 +93,8 @@ export function createShowsService(db: Database) {
         const seatCount = await generateShowInventory(tx, id);
         return { id, seatCount };
       });
+      await onShowChanged(created.id);
+      return created;
     },
 
     /** Allowed only while no seat is held or booked. */
@@ -120,6 +122,7 @@ export function createShowsService(db: Database) {
         // Also the guard: it throws, and everything above rolls back, if a seat is claimed.
         await repriceUnclaimedShow(tx, showId);
       });
+      await onShowChanged(showId);
     },
 
     async remove(organizerId: string, showId: string): Promise<void> {
@@ -131,6 +134,7 @@ export function createShowsService(db: Database) {
         await removeUnclaimedShow(tx, showId);
         await createShowsRepository(tx).delete(showId);
       });
+      await onShowChanged(showId);
     },
   };
 }

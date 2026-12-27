@@ -14,6 +14,8 @@ interface EventsModuleDependencies {
   guards: AuthGuards;
   writeLimiter: RequestHandler;
   countShows: CountShows;
+  /** Called after a change to an event is committed. */
+  onEventChanged: () => Promise<void>;
 }
 
 export function createEventsModule({
@@ -21,8 +23,9 @@ export function createEventsModule({
   guards,
   writeLimiter,
   countShows,
+  onEventChanged,
 }: EventsModuleDependencies): Router {
-  const service = createEventsService(db, countShows);
+  const service = createEventsService(db, countShows, onEventChanged);
   return createEventsRouter(createEventsController(service), [
     writeLimiter,
     guards.requireAuth,

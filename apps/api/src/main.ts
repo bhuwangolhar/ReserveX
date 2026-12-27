@@ -1,4 +1,6 @@
 import { createApp } from './app';
+import { createMemoryCacheStore } from './common/cache/memory-cache-store';
+import { createRedisCacheStore } from './common/cache/redis-cache-store';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
 import { createRedisReadiness } from './common/redis-readiness';
@@ -28,10 +30,17 @@ const jobs = createJobQueue(env, logger);
 if (env.RUN_WORKER_IN_API || !env.REDIS_URL) startJobProcessing(jobs, logger);
 const redisReadiness = env.REDIS_URL ? createRedisReadiness(env.REDIS_URL, logger) : undefined;
 
+function createCache() {
+  if (!env.CACHE_ENABLED) return undefined;
+  return env.REDIS_URL ? createRedisCacheStore(env.REDIS_URL, logger) : createMemoryCacheStore();
+}
+const cache = createCache();
+
 const app = createApp({
   env,
   logger,
   db: createDb(pool),
+  ...(cache && { cache }),
   readinessChecks: [
     createDatabaseReadinessCheck(pool),
     ...(redisReadiness ? [redisReadiness.check] : []),
@@ -52,6 +61,7 @@ const shutdown = createShutdownHandler({
   cleanups: [
     async () => {
       redisReadiness?.close();
+      cache?.close();
       await jobs.close();
     },
     async () => {

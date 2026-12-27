@@ -47,6 +47,16 @@ export interface ShowRow extends Omit<PublicShowRow, 'price_from_paise'> {
   event_category: EventCategory;
 }
 
+export interface SeatRow {
+  id: string;
+  section_id: string;
+  row_label: string;
+  seat_number: number;
+  x: number;
+  y: number;
+  taken: boolean;
+}
+
 export interface OrganizerEventRow {
   id: string;
   title: string;
@@ -151,6 +161,21 @@ export function createCatalogRepository(db: DbExecutor) {
         where s.id = ${id}::uuid
           and s.status in ('scheduled', 'on_sale', 'sold_out') and s.starts_at > now()`;
       return row;
+    },
+
+    /**
+     * Ordered the way a hall is read: by section, row, then seat. A hold past its time counts as
+     * available even if nothing has released it yet (I5).
+     */
+    listSeats(showId: string) {
+      return db.$queryRaw<SeatRow[]>`
+        select se.id, se.section_id, se.row_label, se.seat_number, se.x, se.y,
+               (ss.status <> 'available'
+                 and not (ss.status = 'held' and ss.held_until < now())) as taken
+        from show_seats ss
+        join seats se on se.id = ss.seat_id
+        where ss.show_id = ${showId}::uuid
+        order by se.y, se.x`;
     },
 
     listShowPrices(showIds: string[]) {

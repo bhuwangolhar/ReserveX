@@ -8,6 +8,7 @@ import {
   organizerEventListSchema,
   organizerEventSchema,
   pageQuerySchema,
+  seatMapSchema,
   showDetailSchema,
   venueListSchema,
 } from '@reservex/shared';
@@ -47,6 +48,9 @@ export function registerCatalogPaths(registry: OpenAPIRegistry): void {
     params: idParamsSchema,
   });
   get('/shows/{id}', 'One upcoming show with section prices', showDetailSchema, {
+    params: idParamsSchema,
+  });
+  get('/shows/{id}/seats', 'Seat map with availability (send If-None-Match)', seatMapSchema, {
     params: idParamsSchema,
   });
   get(

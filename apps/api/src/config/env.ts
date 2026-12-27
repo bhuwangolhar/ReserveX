@@ -42,6 +42,11 @@ export const envSchema = z
     // Without Redis, jobs run on in-process timers.
     REDIS_URL: optional(z.url({ protocol: /^rediss?$/, error: 'must be a redis:// URL' })),
     RUN_WORKER_IN_API: booleanFlag,
+    // false makes every catalog read hit the database, to compare under load (Step 29).
+    CACHE_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
     // 'razorpay' is added together with its gateway.
     PAYMENT_PROVIDER: z.enum(['fake']).default('fake'),
     EMAIL_PROVIDER: z.enum(['fake', 'smtp']).default('fake'),

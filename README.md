@@ -54,11 +54,15 @@ Email and password (argon2id). A 15-minute JWT access token, and a rotating refr
 
 ## Web app
 
-Pages: `/` (events: search, city, category and date filters), `/events/:id`, `/login`,
+Pages: `/` (events: search, city, category and date filters), `/events/:id`, `/shows/:id` (seat map), `/login`,
 `/register`, `/account` and `/status`.
 
 The access token is kept in memory only. After a reload the app gets a new one from the
 refresh cookie; a Web Lock makes sure two tabs never refresh at the same time.
+
+The seat map asks `GET /api/v1/shows/:id/seats` every 5 seconds. The answer is cached for 2 seconds
+(events for 30), an unchanged map comes back as `304`, and a hold past its expiry shows as free.
+`CACHE_ENABLED=false` turns the cache off.
 
 ## API docs
 

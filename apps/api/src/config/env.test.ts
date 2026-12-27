@@ -19,6 +19,7 @@ describe('parseEnv', () => {
       DB_POOL_MAX: 5,
       RUN_MIGRATIONS_ON_BOOT: false,
       RUN_WORKER_IN_API: false,
+      CACHE_ENABLED: true,
       PAYMENT_PROVIDER: 'fake',
       EMAIL_PROVIDER: 'fake',
       SMTP_PORT: 1025,

@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
+import type { CacheStore } from './common/cache/cache-store';
 import { createCors } from './common/middleware/cors';
 import { createRateLimiter } from './common/middleware/rate-limit';
 import { errorHandler } from './common/middleware/error-handler';
@@ -11,7 +12,7 @@ import { createDocsRouter } from './common/openapi/docs-router';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
 import { createAuthGuards, createAuthModule } from './modules/auth';
-import { createCatalogModule } from './modules/catalog';
+import { createCatalogCache, createCatalogModule } from './modules/catalog';
 import { createEventsModule } from './modules/events';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
 import { countShows, createShowsModule } from './modules/shows';
@@ -27,9 +28,17 @@ export interface AppDependencies {
   logger: Logger;
   readinessChecks?: readonly ReadinessCheck[];
   db?: Database;
+  /** Without one the catalog reads the database every time. */
+  cache?: CacheStore;
 }
 
-export function createApp({ env, logger, readinessChecks = [], db }: AppDependencies): Express {
+export function createApp({
+  env,
+  logger,
+  readinessChecks = [],
+  db,
+  cache,
+}: AppDependencies): Express {
   const app = express();
 
   app.set('trust proxy', env.TRUST_PROXY);
@@ -56,9 +65,24 @@ export function createApp({ env, logger, readinessChecks = [], db }: AppDependen
 
     const guards = createAuthGuards(env.JWT_ACCESS_SECRET);
     const writeLimiter = createRateLimiter(WRITE_LIMIT);
-    app.use('/api/v1', createCatalogModule({ db, guards }));
-    app.use('/api/v1', createEventsModule({ db, guards, writeLimiter, countShows }));
-    app.use('/api/v1', createShowsModule({ db, guards, writeLimiter }));
+    const catalogCache = createCatalogCache(cache, logger);
+    const onChange = () => catalogCache.eventsChanged();
+    app.use('/api/v1', createCatalogModule({ db, guards, cache: catalogCache }));
+    app.use(
+      '/api/v1',
+      createEventsModule({ db, guards, writeLimiter, countShows, onEventChanged: onChange }),
+    );
+    app.use(
+      '/api/v1',
+      createShowsModule({
+        db,
+        guards,
+        writeLimiter,
+        onShowChanged: async (showId) => {
+          await Promise.all([catalogCache.seatsChanged(showId), onChange()]);
+        },
+      }),
+    );
   }
 
   app.use(notFoundHandler);
