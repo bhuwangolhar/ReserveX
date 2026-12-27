@@ -63,12 +63,20 @@ async function signedIn(name: string, role: UserRole = 'customer') {
   return `Bearer ${signAccessToken({ userId: id, role }, env.JWT_ACCESS_SECRET)}`;
 }
 
+const signedInMany = (count: number) =>
+  Promise.all(Array.from({ length: count }, (_, n) => signedIn(`buyer-${String(n)}`)));
+
 function hold(token: string, seats: string[], show = showId) {
   return request(baseUrl())
     .post(`/api/v1/shows/${show}/holds`)
     .set('Authorization', token)
     .send({ seatIds: seats });
 }
+
+const getHold = (token: string, id: string) =>
+  request(baseUrl()).get(`/api/v1/holds/${id}`).set('Authorization', token);
+const release = (token: string, id: string) =>
+  request(baseUrl()).delete(`/api/v1/holds/${id}`).set('Authorization', token);
 
 async function held(token: string, seats: string[]) {
   return holdSchema.parse((await hold(token, seats).expect(201)).body);
@@ -141,6 +149,8 @@ describe('POST /shows/:id/holds', () => {
 
     await expire(first.id);
     await held(token, [seatIds[1]!]);
+    const old = holdSchema.parse((await getHold(token, first.id).expect(200)).body);
+    expect(old).toMatchObject({ status: 'expired', seats: [], totalPaise: 0 });
   });
 
   it('shows on the seat map at once, despite the cache', async () => {
@@ -208,5 +218,103 @@ describe('POST /shows/:id/holds', () => {
     await send().expect(201);
     const res = await send().expect(429);
     expect(errorOf(res.body).code).toBe('RATE_LIMITED');
+  });
+});
+
+describe('GET and DELETE /holds/:id', () => {
+  it('belongs to its owner only', async () => {
+    const owner = await signedIn('asha');
+    const other = await signedIn('ravi');
+    const { id } = await held(owner, [seatIds[0]!]);
+
+    await getHold(owner, id).expect(200);
+    await getHold(other, id).expect(404);
+    await release(other, id).expect(404);
+    await expect(counts()).resolves.toEqual({ held: 1, active: 1 });
+  });
+
+  it('frees the seats, and may be repeated', async () => {
+    const token = await signedIn('asha');
+    const { id } = await held(token, [seatIds[0]!, seatIds[1]!]);
+
+    await release(token, id).expect(204);
+    await release(token, id).expect(204);
+
+    await expect(counts()).resolves.toEqual({ held: 0, active: 0 });
+    const after = holdSchema.parse((await getHold(token, id).expect(200)).body);
+    expect(after).toMatchObject({ status: 'released', seats: [] });
+  });
+
+  it('never frees a seat that someone else has since claimed', async () => {
+    const first = await signedIn('asha');
+    const { id } = await held(first, [seatIds[0]!]);
+    await expire(id);
+    const second = await held(await signedIn('ravi'), [seatIds[0]!]);
+
+    await release(first, id).expect(204);
+
+    const { rows } = await database.pool.query(
+      'select status, hold_id from show_seats where seat_id = $1',
+      [seatIds[0]],
+    );
+    expect(rows).toEqual([{ status: 'held', hold_id: second.id }]);
+  });
+
+  it('refuses to release a booked hold', async () => {
+    const token = await signedIn('asha');
+    const { id } = await held(token, [seatIds[0]!]);
+    await database.pool.query(`update seat_holds set status = 'converted' where id = $1`, [id]);
+
+    await release(token, id).expect(409);
+  });
+});
+
+describe('concurrency', () => {
+  it(`gives the same 3 seats to exactly one of ${String(PARALLEL)} buyers`, async () => {
+    const tokens = await signedInMany(PARALLEL);
+    const wanted = seatIds.slice(0, 3);
+
+    const results = await Promise.all(tokens.map((token) => hold(token, wanted)));
+
+    const statuses = results.map((res) => res.status).sort();
+    expect(statuses).toEqual([201, ...Array<number>(PARALLEL - 1).fill(409)]);
+    await expect(counts()).resolves.toEqual({ held: 3, active: 1 });
+  });
+
+  it('never gives a seat two owners when buyers overlap', async () => {
+    const tokens = await signedInMany(PARALLEL);
+    // Windows of 1 to 4 seats, in shuffled order, over the same 10 seats.
+    const wanted = tokens.map((_, n) => {
+      const size = 1 + (n % 4);
+      const seats = Array.from({ length: size }, (_, k) => seatIds[(n * 3 + k) % 10]!);
+      return n % 2 === 0 ? seats : seats.reverse();
+    });
+
+    const results = await Promise.all(tokens.map((token, n) => hold(token, wanted[n]!)));
+
+    expect(results.filter((res) => res.status !== 201 && res.status !== 409)).toEqual([]);
+    const winners = results.flatMap((res, n) =>
+      res.status === 201 ? [{ id: holdSchema.parse(res.body).id, seats: wanted[n]! }] : [],
+    );
+    expect(winners.length).toBeGreaterThan(0);
+    // All or nothing: the database holds exactly what the winners asked for, and nothing else.
+    const { rows } = await database.pool.query<{ seat_id: string; hold_id: string }>(
+      `select seat_id, hold_id from show_seats where status = 'held'`,
+    );
+    const expected = winners.flatMap((winner) =>
+      winner.seats.map((seatId) => `${seatId} ${winner.id}`),
+    );
+    expect(rows.map((row) => `${row.seat_id} ${row.hold_id}`).sort()).toEqual(expected.sort());
+    expect(new Set(rows.map((row) => row.seat_id)).size).toBe(rows.length);
+    await expect(counts()).resolves.toMatchObject({ active: winners.length });
+  });
+
+  it('gives one user a single hold however many tabs ask at once', async () => {
+    const token = await signedIn('asha');
+
+    const results = await Promise.all(seatIds.map((seatId) => hold(token, [seatId])));
+
+    expect(results.filter((res) => res.status === 201)).toHaveLength(1);
+    await expect(counts()).resolves.toEqual({ held: 1, active: 1 });
   });
 });

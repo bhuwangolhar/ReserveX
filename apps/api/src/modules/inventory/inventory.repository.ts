@@ -104,5 +104,13 @@ export function createSeatHoldingRepository(db: DbExecutor) {
         where ss.show_id = ${showId}::uuid and ss.hold_id = ${holdId}::uuid and ss.status = 'held'
         order by se.y, se.x`;
     },
+
+    /** Frees only what this hold still owns: a seat someone else has since claimed stays theirs. */
+    release(showId: string, holdId: string): Promise<number> {
+      return db.$executeRaw`
+        update show_seats
+        set status = 'available', hold_id = null, held_until = null, updated_at = now()
+        where show_id = ${showId}::uuid and hold_id = ${holdId}::uuid and status = 'held'`;
+    },
   };
 }

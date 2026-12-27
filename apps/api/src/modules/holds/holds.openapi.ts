@@ -31,4 +31,25 @@ export function registerHoldPaths(registry: OpenAPIRegistry): void {
       429: error('Too many requests'),
     },
   });
+  registry.registerPath({
+    ...common,
+    method: 'get',
+    path: '/api/v1/holds/{id}',
+    summary: 'Your hold',
+    request: { params: idParamsSchema },
+    responses: { 200: { description: 'OK', ...jsonContent(holdSchema) }, ...failures },
+  });
+  registry.registerPath({
+    ...common,
+    method: 'delete',
+    path: '/api/v1/holds/{id}',
+    summary: 'Release your hold',
+    request: { params: idParamsSchema },
+    responses: {
+      204: { description: 'Released' },
+      ...failures,
+      409: error('Already booked'),
+      429: error('Too many requests'),
+    },
+  });
 }

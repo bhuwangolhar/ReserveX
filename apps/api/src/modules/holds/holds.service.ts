@@ -1,5 +1,5 @@
 import type { Hold } from '@reservex/shared';
-import { NotFoundError, UnprocessableError } from '../../common/errors/app-error';
+import { ConflictError, NotFoundError, UnprocessableError } from '../../common/errors/app-error';
 import { createUnitOfWork, type DbExecutor } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
 import { createSeatHoldingRepository } from '../inventory';
@@ -70,6 +70,31 @@ export function createHoldsService({
 
       await onSeatsChanged(showId);
       return hold;
+    },
+
+    async get(userId: string, holdId: string): Promise<Hold> {
+      const row = await createHoldsRepository(db).findOwned(userId, holdId);
+      if (!row) throw new NotFoundError('Hold not found');
+      return toHold(db, row);
+    },
+
+    /** Releasing twice, or after it ran out, succeeds: the seats are not held either way. */
+    async release(userId: string, holdId: string): Promise<void> {
+      const changedShow = await unitOfWork(async (tx) => {
+        const holds = createHoldsRepository(tx);
+        const hold = await holds.lockOwned(userId, holdId);
+        if (!hold) throw new NotFoundError('Hold not found');
+        if (hold.status === 'converted') {
+          throw new ConflictError('These seats are already booked');
+        }
+        if (hold.status !== 'active') return undefined;
+
+        await createSeatHoldingRepository(tx).release(hold.showId, holdId);
+        await holds.markReleased(holdId);
+        return hold.showId;
+      }, TRANSACTION);
+
+      if (changedShow) await onSeatsChanged(changedShow);
     },
   };
 }

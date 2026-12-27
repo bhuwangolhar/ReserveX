@@ -67,7 +67,8 @@ The seat map asks `GET /api/v1/shows/:id/seats` every 5 seconds. The answer is c
 ## Seat holds
 
 `POST /api/v1/shows/:id/holds` reserves up to 6 seats, all or none, for 10 minutes. A user has one
-active hold per show.
+active hold per show. `GET` and `DELETE /api/v1/holds/:id` read and release it. How double booking
+is prevented: [ADR-001](docs/decisions/ADR-001-seat-locking.md).
 
 ## API docs
 

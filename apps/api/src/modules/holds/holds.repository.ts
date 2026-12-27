@@ -46,5 +46,31 @@ export function createHoldsRepository(db: DbExecutor) {
       });
       return row?.id;
     },
+
+    /** Another user's hold does not exist. An active hold past its time reads as expired. */
+    async findOwned(userId: string, holdId: string): Promise<HoldRow | undefined> {
+      const [row] = await db.$queryRaw<HoldRow[]>`
+        select id, show_id as "showId",
+               case when status = 'active' and expires_at < now() then 'expired'
+                    else status end as status,
+               expires_at as "expiresAt", now() as "serverTime"
+        from seat_holds
+        where id = ${holdId}::uuid and user_id = ${userId}::uuid`;
+      return row;
+    },
+
+    /** Like findOwned, but locks the row until commit. */
+    async lockOwned(userId: string, holdId: string): Promise<HoldRow | undefined> {
+      const [row] = await db.$queryRaw<HoldRow[]>`
+        select id, show_id as "showId", status, expires_at as "expiresAt", now() as "serverTime"
+        from seat_holds
+        where id = ${holdId}::uuid and user_id = ${userId}::uuid
+        for update`;
+      return row;
+    },
+
+    async markReleased(holdId: string): Promise<void> {
+      await db.$executeRaw`update seat_holds set status = 'released' where id = ${holdId}::uuid`;
+    },
   };
 }
