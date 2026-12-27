@@ -1,4 +1,5 @@
-import { seatMapSchema, showDetailSchema } from '@reservex/shared';
+import { holdSchema, seatMapSchema, showDetailSchema } from '@reservex/shared';
+import { z } from 'zod';
 import { api } from '@/lib/api';
 
 export function fetchShow(showId: string, signal: AbortSignal) {
@@ -16,5 +17,25 @@ export function fetchSeatMap(showId: string, signal: AbortSignal) {
   return api.request(`/v1/shows/${encodeURIComponent(showId)}/seats`, {
     schema: seatMapSchema,
     signal,
+  });
+}
+
+export function createHold(showId: string, seatIds: string[]) {
+  return api.request(`/v1/shows/${encodeURIComponent(showId)}/holds`, {
+    method: 'POST',
+    body: { seatIds },
+    schema: holdSchema,
+  });
+}
+
+export function fetchHold(holdId: string) {
+  return api.request(`/v1/holds/${encodeURIComponent(holdId)}`, { schema: holdSchema });
+}
+
+export function releaseHold(holdId: string) {
+  return api.request(`/v1/holds/${encodeURIComponent(holdId)}`, {
+    method: 'DELETE',
+    schema: z.undefined(),
+    keepalive: true,
   });
 }

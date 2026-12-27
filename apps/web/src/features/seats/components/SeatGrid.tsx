@@ -1,13 +1,23 @@
 import { SEAT_AVAILABLE, type SeatMap } from '@reservex/shared';
-import { memo } from 'react';
+import { memo, useState, type KeyboardEvent } from 'react';
 import { formatPaise } from '@/lib/format';
 import { tierColor } from '../colors';
+import { nextSeat } from '../navigation';
 
 /** Pixels per grid unit. The map scrolls on a small screen instead of shrinking the seats. */
 const CELL = 28;
 
-/** Read-only until seat selection (Step 17). Memoised: an unchanged poll redraws nothing. */
-export const SeatGrid = memo(function SeatGrid({ map }: { map: SeatMap }) {
+interface SeatGridProps {
+  map: SeatMap;
+  /** Seats picked, or held by this visitor. */
+  chosen: ReadonlySet<string>;
+  /** Without it the map is read-only. */
+  onToggle?: ((seatId: string) => void) | undefined;
+}
+
+/** Memoised: an unchanged poll redraws nothing. */
+export const SeatGrid = memo(function SeatGrid({ map, chosen, onToggle }: SeatGridProps) {
+  const [focusId, setFocusId] = useState<string>();
   let columns = 1;
   let rows = 1;
   let available = 0;
@@ -27,22 +37,42 @@ export const SeatGrid = memo(function SeatGrid({ map }: { map: SeatMap }) {
   // Room for row labels on the left, and the stage and first section name above.
   const width = columns + 2;
   const height = rows + 3;
+  const positions = map.seats.map(([id, section, , , x, y]) => ({
+    id,
+    x: x + offset(section),
+    y,
+  }));
+  // One tab stop for the whole map; the arrow keys move within it.
+  const tabStop = focusId ?? map.seats[0]?.[0];
+
+  function onKeyDown(event: KeyboardEvent<SVGGElement>, id: string) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onToggle?.(id);
+      return;
+    }
+    const target = nextSeat(positions, id, event.key);
+    if (!target) return;
+    event.preventDefault();
+    setFocusId(target);
+    event.currentTarget.ownerSVGElement
+      ?.querySelector<SVGGElement>(`[data-seat="${target}"]`)
+      ?.focus();
+  }
 
   return (
     <div
-      // Focusable so that keyboard users can scroll it.
-      tabIndex={0}
       role="region"
       aria-label="Seat map, scrollable"
-      className="max-h-[70svh] overflow-auto rounded-xl border p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="max-h-[60svh] overflow-auto rounded-xl border p-3"
     >
       <svg
-        role="img"
+        role="group"
         aria-label={`Seat map: ${String(available)} of ${String(map.seats.length)} seats available`}
         viewBox={`-1.5 -2.5 ${String(width)} ${String(height)}`}
         width={width * CELL}
         height={height * CELL}
-        className="mx-auto block"
+        className="mx-auto block select-none"
       >
         <rect x={0} y={-2.4} width={columns} height={0.8} rx={0.2} className="fill-muted" />
         {/* At the left, so a phone shows it without scrolling. */}
@@ -74,23 +104,56 @@ export const SeatGrid = memo(function SeatGrid({ map }: { map: SeatMap }) {
         ))}
         {map.seats.map(([id, section, row, number, x, y, state]) => {
           const tier = map.sections[section]!;
+          const isChosen = chosen.has(id);
           const free = state === SEAT_AVAILABLE;
+          const status = isChosen ? 'selected' : free ? 'available' : 'taken';
+          const label = `${row}${String(number)}, ${tier.name}, ${formatPaise(tier.pricePaise)}, ${status}`;
+          const canToggle = Boolean(onToggle) && (free || isChosen);
+          const left = x + offset(section) + 0.1;
           return (
-            <rect
+            <g
               key={id}
-              x={x + offset(section) + 0.1}
-              y={y + 0.1}
-              width={0.8}
-              height={0.8}
-              rx={0.18}
-              // Solid against hollow, so availability does not depend on colour alone.
-              className={free ? tierColor(section).seat : 'fill-muted stroke-neutral-400'}
-              strokeWidth={free ? 0 : 0.06}
+              data-seat={id}
+              role="button"
+              tabIndex={id === tabStop ? 0 : -1}
+              aria-label={label}
+              aria-pressed={isChosen}
+              aria-disabled={!canToggle}
+              className={`group outline-none ${canToggle ? 'cursor-pointer' : ''}`}
+              onClick={() => {
+                setFocusId(id);
+                if (canToggle) onToggle?.(id);
+              }}
+              onKeyDown={(event) => {
+                onKeyDown(event, id);
+              }}
             >
-              <title>
-                {`${row}${String(number)}, ${tier.name}, ${formatPaise(tier.pricePaise)}, ${free ? 'available' : 'taken'}`}
-              </title>
-            </rect>
+              <title>{label}</title>
+              <rect
+                x={left}
+                y={y + 0.1}
+                width={0.8}
+                height={0.8}
+                rx={0.18}
+                // Solid, hollow or ticked, so no state depends on colour alone.
+                className={`${
+                  isChosen
+                    ? 'fill-neutral-900'
+                    : free
+                      ? tierColor(section).seat
+                      : 'fill-muted stroke-neutral-400'
+                } group-focus-visible:stroke-ring group-focus-visible:[stroke-width:0.16]`}
+                strokeWidth={free || isChosen ? 0 : 0.06}
+              />
+              {isChosen && (
+                <path
+                  d={`M ${String(left + 0.2)} ${String(y + 0.52)} l 0.14 0.15 l 0.27 -0.3`}
+                  fill="none"
+                  stroke="white"
+                  strokeWidth={0.1}
+                />
+              )}
+            </g>
           );
         })}
       </svg>

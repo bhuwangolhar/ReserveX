@@ -128,3 +128,10 @@
     @apply font-sans;
   }
 }
+
+/* On a phone, toasts move up so that they never cover a bar fixed to the bottom of the page. */
+@media (width < 40rem) {
+  body:has([data-bottom-bar]) [data-slot='toast-viewport'] {
+    bottom: 12rem;
+  }
+}
