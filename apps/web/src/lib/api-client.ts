@@ -38,6 +38,7 @@ export interface RequestOptions<T> {
   schema: z.ZodType<T>;
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  headers?: Record<string, string>;
   signal?: AbortSignal;
   skipAuthRefresh?: boolean;
   /** Lets the request finish after the page is closed. */
@@ -81,7 +82,7 @@ export function createApiClient({
 
   async function send(path: string, options: SendOptions, token: string | null) {
     const method = options.method ?? 'GET';
-    const headers = new Headers({ Accept: 'application/json' });
+    const headers = new Headers({ ...options.headers, Accept: 'application/json' });
     if (options.body !== undefined) headers.set('Content-Type', 'application/json');
     if (method !== 'GET') headers.set('X-Requested-With', `${PROJECT_SLUG}-web`);
     if (token) headers.set('Authorization', `Bearer ${token}`);

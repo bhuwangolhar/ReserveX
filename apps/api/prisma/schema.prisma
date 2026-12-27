@@ -36,6 +36,8 @@ model User {
   events        Event[]
   refreshTokens RefreshToken[]
   seatHolds     SeatHold[]
+  idempotencyKeys IdempotencyKey[]
+  bookings      Booking[]
 
   @@map("users")
 }
@@ -134,6 +136,7 @@ model Show {
   priceTiers PriceTier[]
   showSeats  ShowSeat[]
   seatHolds  SeatHold[]
+  bookings   Booking[]
 
   @@index([eventId, startsAt], map: "idx_shows_event_id_starts_at")
   @@index([venueId], map: "idx_shows_venue_id")
@@ -161,7 +164,6 @@ model ShowSeat {
   showId     String    @map("show_id") @db.Uuid
   seatId     String    @map("seat_id") @db.Uuid
   status     String    @default("available") @map("status")
-  // The bookings foreign key follows in Step 18.
   holdId     String?   @map("hold_id") @db.Uuid
   bookingId  String?   @map("booking_id") @db.Uuid
   heldUntil  DateTime? @map("held_until") @db.Timestamptz(6)
@@ -171,10 +173,13 @@ model ShowSeat {
   show Show      @relation(fields: [showId], references: [id], map: "fk_show_seats_show_id")
   seat Seat      @relation(fields: [seatId], references: [id], map: "fk_show_seats_seat_id")
   hold SeatHold? @relation(fields: [holdId], references: [id], onDelete: Restrict, map: "fk_show_seats_hold_id")
+  booking      Booking?      @relation(fields: [bookingId], references: [id], onDelete: Restrict, map: "fk_show_seats_booking_id")
+  bookingSeats BookingSeat[]
 
   @@id([showId, seatId], map: "pk_show_seats")
   @@index([seatId], map: "idx_show_seats_seat_id")
   @@index([holdId], map: "idx_show_seats_hold_id")
+  @@index([bookingId], map: "idx_show_seats_booking_id")
   @@map("show_seats")
 }
 
@@ -207,8 +212,90 @@ model SeatHold {
   user      User       @relation(fields: [userId], references: [id], map: "fk_seat_holds_user_id")
   show      Show       @relation(fields: [showId], references: [id], map: "fk_seat_holds_show_id")
   showSeats ShowSeat[]
+  booking   Booking?
 
   @@index([userId], map: "idx_seat_holds_user_id")
   @@index([showId], map: "idx_seat_holds_show_id")
   @@map("seat_holds")
+}
+
+// One row per Idempotency-Key a user has sent; the stored response is replayed on a retry.
+model IdempotencyKey {
+  userId         String   @map("user_id") @db.Uuid
+  key            String   @map("key")
+  method         String   @map("method")
+  path           String   @map("path")
+  requestHash    String   @map("request_hash")
+  status         String   @default("in_progress") @map("status")
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body") @db.JsonB
+  createdAt      DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_idempotency_keys_user_id")
+
+  @@id([userId, key], map: "pk_idempotency_keys")
+  @@index([expiresAt], map: "idx_idempotency_keys_expires_at")
+  @@map("idempotency_keys")
+}
+
+// One booking per hold. The partial index for the sweeper is in the SQL.
+model Booking {
+  id          String    @id(map: "pk_bookings") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  showId      String    @map("show_id") @db.Uuid
+  holdId      String    @unique(map: "uq_bookings_hold_id") @map("hold_id") @db.Uuid
+  status      String    @default("pending_payment") @map("status")
+  totalPaise  Int       @map("total_paise")
+  graceUntil  DateTime  @map("grace_until") @db.Timestamptz(6)
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  user      User          @relation(fields: [userId], references: [id], map: "fk_bookings_user_id")
+  show      Show          @relation(fields: [showId], references: [id], map: "fk_bookings_show_id")
+  hold      SeatHold      @relation(fields: [holdId], references: [id], map: "fk_bookings_hold_id")
+  seats     BookingSeat[]
+  showSeats ShowSeat[]
+  payments  Payment[]
+
+  // Target of the composite key that keeps booking_seats on the booking's show.
+  @@unique([id, showId], map: "uq_bookings_id_show_id")
+  @@index([userId, createdAt], map: "idx_bookings_user_id_created_at")
+  @@index([showId], map: "idx_bookings_show_id")
+  @@map("bookings")
+}
+
+// What was bought and at what price. It stays when the seat is later freed or sold again.
+model BookingSeat {
+  bookingId  String @map("booking_id") @db.Uuid
+  showId     String @map("show_id") @db.Uuid
+  seatId     String @map("seat_id") @db.Uuid
+  pricePaise Int    @map("price_paise")
+
+  booking  Booking  @relation(fields: [bookingId, showId], references: [id, showId], onDelete: Cascade, map: "fk_booking_seats_booking_id")
+  showSeat ShowSeat @relation(fields: [showId, seatId], references: [showId, seatId], map: "fk_booking_seats_show_id_seat_id")
+
+  @@id([bookingId, seatId], map: "pk_booking_seats")
+  @@index([showId, seatId], map: "idx_booking_seats_show_id_seat_id")
+  @@map("booking_seats")
+}
+
+// One open order per booking: a partial unique index, hand-written in the migration.
+model Payment {
+  id                String   @id(map: "pk_payments") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  bookingId         String   @map("booking_id") @db.Uuid
+  provider          String   @map("provider")
+  providerOrderId   String   @unique(map: "uq_payments_provider_order_id") @map("provider_order_id")
+  providerPaymentId String?  @unique(map: "uq_payments_provider_payment_id") @map("provider_payment_id")
+  amountPaise       Int      @map("amount_paise")
+  status            String   @default("created") @map("status")
+  failureReason     String?  @map("failure_reason")
+  createdAt         DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+
+  booking Booking @relation(fields: [bookingId], references: [id], map: "fk_payments_booking_id")
+
+  @@index([bookingId], map: "idx_payments_booking_id")
+  @@map("payments")
 }

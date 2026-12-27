@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifyPassword } from '../../common/password';
 import { createTestDatabase } from '../../test/database';
+import { insertTestBooking } from '../../test/fixtures';
 import { DEMO_PASSWORD } from '@reservex/shared';
 import { DEMO_USERS } from './seed-data';
 import { seedDatabase } from './seed-database';
@@ -69,9 +70,9 @@ describe('seedDatabase', () => {
       [SHOW],
     );
     await database.pool.query(
-      `update show_seats set status = 'booked', booking_id = gen_random_uuid()
+      `update show_seats set status = 'booked', booking_id = $2
        where show_id = $1 and seat_id = (select seat_id from show_seats where show_id = $1 limit 1)`,
-      [SHOW],
+      [SHOW, await insertTestBooking(database.pool, SHOW)],
     );
 
     await seed();

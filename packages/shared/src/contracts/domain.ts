@@ -22,3 +22,19 @@ export type HoldStatus = (typeof HOLD_STATUSES)[number];
 
 export const SEAT_STATUSES = ['available', 'held', 'booked', 'blocked'] as const;
 export type SeatStatus = (typeof SEAT_STATUSES)[number];
+
+export const BOOKING_STATUSES = [
+  'pending_payment',
+  'confirmed',
+  'cancelled',
+  'expired',
+  'failed',
+  'refunded',
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+export const PAYMENT_PROVIDERS = ['razorpay', 'fake'] as const;
+export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
+
+export const PAYMENT_STATUSES = ['created', 'captured', 'failed', 'refunded'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];

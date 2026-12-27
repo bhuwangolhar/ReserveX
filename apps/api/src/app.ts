@@ -9,10 +9,13 @@ import { errorHandler } from './common/middleware/error-handler';
 import { createHttpLogger } from './common/middleware/http-logger';
 import { notFoundHandler } from './common/middleware/not-found';
 import { createDocsRouter } from './common/openapi/docs-router';
+import { createFakePaymentGateway } from './common/payments/fake-payment-gateway';
+import type { PaymentGateway } from './common/payments/payment-gateway';
 import type { JobQueue } from './common/queue/job-queue';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
 import { createAuthGuards, createAuthModule } from './modules/auth';
+import { cancelBookingOfHold, createBookingsModule } from './modules/bookings';
 import { createCatalogCache, createCatalogModule } from './modules/catalog';
 import { createEventsModule } from './modules/events';
 import { createHoldsModule } from './modules/holds';
@@ -33,6 +36,8 @@ export interface AppDependencies {
   /** Without one the catalog reads the database every time. */
   cache?: CacheStore;
   jobs?: JobQueue;
+  /** PAYMENT_PROVIDER has one value until the Razorpay gateway exists. */
+  gateway?: PaymentGateway;
 }
 
 export function createApp({
@@ -42,6 +47,7 @@ export function createApp({
   db,
   cache,
   jobs,
+  gateway = createFakePaymentGateway(),
 }: AppDependencies): Express {
   const app = express();
 
@@ -71,6 +77,7 @@ export function createApp({
     const writeLimiter = createRateLimiter(WRITE_LIMIT);
     const catalogCache = createCatalogCache(cache, logger);
     const onChange = () => catalogCache.eventsChanged();
+    const onSeatsChanged = (showId: string) => catalogCache.seatsChanged(showId);
     app.use('/api/v1', createCatalogModule({ db, guards, cache: catalogCache }));
     app.use(
       '/api/v1',
@@ -80,9 +87,11 @@ export function createApp({
         guards,
         logger,
         jobs,
-        onSeatsChanged: (showId) => catalogCache.seatsChanged(showId),
+        onSeatsChanged,
+        onRelease: cancelBookingOfHold,
       }),
     );
+    app.use('/api/v1', createBookingsModule({ db, env, guards, logger, gateway, onSeatsChanged }));
     app.use(
       '/api/v1',
       createEventsModule({ db, guards, writeLimiter, countShows, onEventChanged: onChange }),

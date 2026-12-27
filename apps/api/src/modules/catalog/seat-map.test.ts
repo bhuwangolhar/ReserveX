@@ -6,7 +6,7 @@ import { createMemoryCacheStore } from '../../common/cache/memory-cache-store';
 import { DEMO_USERS } from '../../db/seeds/seed-data';
 import { seedDatabase } from '../../db/seeds/seed-database';
 import { createTestDatabase } from '../../test/database';
-import { insertTestHold } from '../../test/fixtures';
+import { insertTestBooking, insertTestHold } from '../../test/fixtures';
 import { buildSilentLogger, buildTestEnv } from '../../test/helpers';
 
 const database = createTestDatabase();
@@ -62,7 +62,10 @@ describe('GET /shows/:id/seats', () => {
     const [held, expired, booked, blocked] = (await seatMap()).seats.map((seat) => seat[0]);
     await setSeat(held!, await heldColumns());
     await setSeat(expired!, await heldColumns(`now() - interval '1 second'`));
-    await setSeat(booked!, `status = 'booked', booking_id = gen_random_uuid()`);
+    await setSeat(
+      booked!,
+      `status = 'booked', booking_id = '${await insertTestBooking(database.pool, SHOW)}'`,
+    );
     await setSeat(blocked!, `status = 'blocked'`);
 
     const taken = (await seatMap()).seats

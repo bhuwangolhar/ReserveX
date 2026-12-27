@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '@/components/ui/toast';
 import { ApiError } from '@/lib/api-client';
+import { newIdempotencyKey } from '@/lib/idempotency-key';
 import { createHold, fetchHold, releaseHold } from './api';
 
 export interface ActiveHold {
@@ -25,6 +26,13 @@ const releaseQuietly = (holdId: string) => {
   releaseHold(holdId).catch(() => undefined);
 };
 
+/** No answer, a server error, or still running: the outcome is unknown. */
+const isUnknownOutcome = (error: unknown) =>
+  !(error instanceof ApiError) ||
+  error.status === 0 ||
+  error.status >= 500 ||
+  error.code === 'REQUEST_IN_PROGRESS';
+
 async function load(holdId: string): Promise<ActiveHold | null> {
   const sentAt = Date.now();
   const hold = await fetchHold(holdId);
@@ -45,6 +53,8 @@ export function useHold(
   // For callbacks that outlive a render: leaving the page, and the reply to a slow request.
   const holdId = useRef<string | null>(null);
   const isMounted = useRef(true);
+  // Kept while the outcome of a request is unknown, so that pressing again cannot hold twice.
+  const attempt = useRef<{ seats: string; key: string } | null>(null);
 
   const refreshSeats = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ['shows', showId, 'seats'] }),
@@ -65,12 +75,19 @@ export function useHold(
   const create = useMutation({
     mutationFn: async (seatIds: string[]) => {
       const sentAt = Date.now();
+      const seats = [...seatIds].sort().join();
+      if (attempt.current?.seats !== seats) attempt.current = { seats, key: newIdempotencyKey() };
       try {
-        const next = toActive(await createHold(showId, seatIds), sentAt);
+        const next = toActive(
+          await createHold(showId, [...seatIds].sort(), attempt.current.key),
+          sentAt,
+        );
+        attempt.current = null;
         // The visitor left while we were asking.
         if (!isMounted.current) releaseQuietly(next.hold.id);
         return { next, recovered: false };
       } catch (error) {
+        if (!isUnknownOutcome(error)) attempt.current = null;
         // An earlier request worked but its reply was lost, or another tab holds seats.
         const existing = error instanceof ApiError ? error.details['holdId'] : undefined;
         if (typeof existing === 'string') {

@@ -22,6 +22,8 @@ describe('API documentation', () => {
       '/api/v1/auth/me',
       '/api/v1/auth/refresh',
       '/api/v1/auth/register',
+      '/api/v1/bookings',
+      '/api/v1/bookings/{id}',
       '/api/v1/events',
       '/api/v1/events/{id}',
       '/api/v1/holds/{id}',

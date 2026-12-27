@@ -1,10 +1,16 @@
 import type { Logger } from 'pino';
 import type { CacheStore } from '../common/cache/cache-store';
+import {
+  IDEMPOTENCY_CLEANUP_EVERY_MS,
+  IDEMPOTENCY_CLEANUP_JOB,
+} from '../common/idempotency/idempotency';
+import { createIdempotencyRepository } from '../common/idempotency/idempotency.repository';
 import { createBullMqQueue } from '../common/queue/bullmq-queue';
 import type { JobHandlers, JobQueue } from '../common/queue/job-queue';
 import { createMemoryQueue } from '../common/queue/memory-queue';
 import type { Env } from '../config/env';
 import type { Database } from '../db/client';
+import { expireUnpaidBookings } from '../modules/bookings';
 import { createCatalogCache } from '../modules/catalog';
 import { createHoldJobs, HOLD_SWEEP_EVERY_MS, HOLD_SWEEP_JOB } from '../modules/holds';
 
@@ -25,11 +31,22 @@ export function createJobQueue(env: Pick<Env, 'REDIS_URL'>, logger: Logger): Job
 
 export function createJobHandlers({ db, logger, cache }: JobDependencies): JobHandlers {
   const catalogCache = createCatalogCache(cache, logger);
-  return createHoldJobs({
+  const holdJobs = createHoldJobs({
     db,
     logger,
     onSeatsChanged: (showId) => catalogCache.seatsChanged(showId),
   });
+  return {
+    ...holdJobs,
+    // One sweeper (B6.6): holds and seats first, then the bookings that were never paid.
+    async [HOLD_SWEEP_JOB](data) {
+      await holdJobs[HOLD_SWEEP_JOB]!(data);
+      await expireUnpaidBookings(db, logger);
+    },
+    async [IDEMPOTENCY_CLEANUP_JOB]() {
+      await createIdempotencyRepository(db).deleteExpired();
+    },
+  };
 }
 
 export function startJobProcessing(queue: JobQueue, dependencies: JobDependencies): void {
@@ -42,5 +59,6 @@ export function startJobProcessing(queue: JobQueue, dependencies: JobDependencie
   // Not awaited: with Redis down these wait for a reconnect, and boot must not wait with them.
   // A schedule also runs at once, which catches up after the host has been asleep.
   queue.schedule(HOLD_SWEEP_JOB, HOLD_SWEEP_EVERY_MS).catch(warn);
+  queue.schedule(IDEMPOTENCY_CLEANUP_JOB, IDEMPOTENCY_CLEANUP_EVERY_MS).catch(warn);
   for (const name of RETIRED_SCHEDULES) queue.unschedule(name).catch(warn);
 }
