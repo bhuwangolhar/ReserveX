@@ -1,4 +1,5 @@
 export const PROJECT_SLUG = 'reservex';
+export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
 
 export * from './error-codes';
 export * from './contracts/error';

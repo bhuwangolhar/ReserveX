@@ -36,6 +36,7 @@ model User {
   events        Event[]
   refreshTokens RefreshToken[]
   seatHolds     SeatHold[]
+  idempotencyKeys IdempotencyKey[]
 
   @@map("users")
 }
@@ -211,4 +212,24 @@ model SeatHold {
   @@index([userId], map: "idx_seat_holds_user_id")
   @@index([showId], map: "idx_seat_holds_show_id")
   @@map("seat_holds")
+}
+
+// One row per Idempotency-Key a user has sent; the stored response is replayed on a retry.
+model IdempotencyKey {
+  userId         String   @map("user_id") @db.Uuid
+  key            String   @map("key")
+  method         String   @map("method")
+  path           String   @map("path")
+  requestHash    String   @map("request_hash")
+  status         String   @default("in_progress") @map("status")
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body") @db.JsonB
+  createdAt      DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_idempotency_keys_user_id")
+
+  @@id([userId, key], map: "pk_idempotency_keys")
+  @@index([expiresAt], map: "idx_idempotency_keys_expires_at")
+  @@map("idempotency_keys")
 }

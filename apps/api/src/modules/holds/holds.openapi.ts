@@ -5,6 +5,7 @@ import {
   holdSchema,
   idParamsSchema,
 } from '@reservex/shared';
+import { z } from 'zod';
 import { jsonContent } from '../../common/openapi/json-content';
 
 const error = (description: string) => ({ description, ...jsonContent(errorResponseSchema) });
@@ -21,13 +22,17 @@ export function registerHoldPaths(registry: OpenAPIRegistry): void {
     method: 'post',
     path: '/api/v1/shows/{id}/holds',
     summary: 'Hold up to 6 seats, all or nothing',
-    request: { params: idParamsSchema, body: jsonContent(createHoldSchema) },
+    request: {
+      params: idParamsSchema,
+      headers: z.object({ 'Idempotency-Key': z.string().min(8).max(200) }),
+      body: jsonContent(createHoldSchema),
+    },
     responses: {
       201: { description: 'Held', ...jsonContent(holdSchema) },
       400: error('Invalid request'),
       ...failures,
       409: error('SEATS_UNAVAILABLE, HOLD_ALREADY_ACTIVE or SALES_NOT_OPEN'),
-      422: error('A seat is not part of this show'),
+      422: error('A seat is not part of this show, or IDEMPOTENCY_KEY_REUSED'),
       429: error('Too many requests'),
     },
   });

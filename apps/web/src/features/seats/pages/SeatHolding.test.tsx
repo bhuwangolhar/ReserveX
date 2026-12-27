@@ -142,6 +142,35 @@ describe('choosing seats', () => {
 });
 
 describe('holding seats', () => {
+  it('sends the same key again only while the outcome is unknown', async () => {
+    const answers = [
+      () => apiError(500, 'INTERNAL_ERROR'),
+      () => apiError(409, 'SALES_NOT_OPEN', 'Not open'),
+      () => apiError(409, 'SALES_NOT_OPEN', 'Not open'),
+    ];
+    let calls = 0;
+    server.create = () => answers[calls++]!();
+    const { fetchMock } = await open();
+    const sent = () =>
+      fetchMock.mock.calls
+        .filter(([url]) => url.endsWith('/holds'))
+        .map(([, init]) => new Headers(init.headers).get('Idempotency-Key'));
+    const press = async (times: number) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Hold 1 seat' }));
+      await vi.waitFor(() => expect(calls).toBe(times));
+    };
+
+    fireEvent.click(seat('A1'));
+    await press(1);
+    await press(2);
+    await press(3);
+
+    const [first, second, third] = sent();
+    expect(first).toMatch(/^[0-9a-f]{32}$/);
+    expect(second).toBe(first);
+    expect(third).not.toBe(second);
+  });
+
   it('counts down from the server time and releases on request', async () => {
     await open();
     await holdSeat();

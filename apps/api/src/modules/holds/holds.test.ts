@@ -70,6 +70,7 @@ function hold(token: string, seats: string[], show = showId) {
   return request(baseUrl())
     .post(`/api/v1/shows/${show}/holds`)
     .set('Authorization', token)
+    .set('Idempotency-Key', crypto.randomUUID())
     .send({ seatIds: seats });
 }
 
@@ -176,6 +177,7 @@ describe('POST /shows/:id/holds', () => {
     await request(baseUrl())
       .post(`/api/v1/shows/${showId}/holds`)
       .set('Authorization', token)
+      .set('Idempotency-Key', crypto.randomUUID())
       .send({ seatIds: [seatIds[0]], pricePaise: 1 })
       .expect(400);
     await expect(counts()).resolves.toEqual({ held: 0, active: 0 });
@@ -214,6 +216,7 @@ describe('POST /shows/:id/holds', () => {
       request(limited)
         .post(`/api/v1/shows/${showId}/holds`)
         .set('Authorization', token)
+        .set('Idempotency-Key', crypto.randomUUID())
         .send({ seatIds: [seatIds[0]] });
     await send().expect(201);
     const res = await send().expect(429);

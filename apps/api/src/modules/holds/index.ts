@@ -1,10 +1,11 @@
 import type { Router } from 'express';
+import { createIdempotency } from '../../common/idempotency/idempotency';
 import type { Logger } from 'pino';
 import { createRateLimiter } from '../../common/middleware/rate-limit';
 import type { JobQueue } from '../../common/queue/job-queue';
 import type { Env } from '../../config/env';
 import type { Database } from '../../db/client';
-import type { AuthGuards } from '../auth';
+import { authUser, type AuthGuards } from '../auth';
 import { createHoldsController } from './holds.controller';
 import { scheduleHoldExpiry } from './holds.jobs';
 import { createHoldsRouter } from './holds.routes';
@@ -43,5 +44,6 @@ export function createHoldsModule({
   return createHoldsRouter(createHoldsController(service), {
     writeLimiter: createRateLimiter(env.HOLD_RATE_LIMIT_MAX),
     customer: [guards.requireAuth, guards.requireRole('customer')],
+    idempotent: createIdempotency(db, (req) => authUser(req).userId),
   });
 }

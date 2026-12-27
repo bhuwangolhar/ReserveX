@@ -64,6 +64,7 @@ async function hold(seats: string[], jobs?: JobQueue, as = token) {
   const res = await request(app)
     .post(`/api/v1/shows/${showId}/holds`)
     .set('Authorization', as)
+    .set('Idempotency-Key', crypto.randomUUID())
     .send({ seatIds: seats })
     .expect(201);
   return (res.body as { id: string }).id;
