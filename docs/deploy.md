@@ -96,6 +96,17 @@ With `PAYMENT_PROVIDER=fake` the site runs in demo mode: any signed-in customer 
 
 A sleeping server can miss deliveries. The checkout callback confirms normal payments, and the reconcile job (at boot and every 10 minutes) asks Razorpay about the rest.
 
+## Refunds and admin actions
+
+Customers cancel in **My bookings** until 24 hours before the show. The admin account can act at any
+time through Swagger UI (`/api/docs`), signed in with the token from `POST /api/v1/auth/login`:
+
+- `POST /api/v1/admin/bookings/{id}/refund` refunds one booking, or sends a rejected refund again.
+- `POST /api/v1/admin/events/{id}/cancel` cancels an event and refunds its bookings. It cannot be undone.
+
+A refund shows as in progress until Razorpay sends `refund.processed`. With the fake provider no such
+webhook arrives, so it stays in progress.
+
 ## Redis (Render Key Value)
 
 1. Render: New, Key Value, instance Free, **same region as the API**, maxmemory policy `noeviction`.

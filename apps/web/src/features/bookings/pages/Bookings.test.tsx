@@ -19,6 +19,8 @@ const booking = (n: number, status: string) => ({
   createdAt: '2027-01-01T10:00:00.000Z',
   show,
   seats: ['A1', 'A2'],
+  canCancel: status === 'confirmed',
+  refundStatus: null as string | null,
 });
 
 const tickets = (status: string, count: number) => ({
@@ -57,6 +59,41 @@ describe('my bookings', () => {
 
     expect(await screen.findByText('Expired')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: 'View tickets' })).toHaveLength(1);
+  });
+
+  it('cancels only after confirming, then shows the refund', async () => {
+    let posts = 0;
+    renderApp(
+      '/bookings',
+      signedIn((url) => {
+        if (url.endsWith('/cancel')) {
+          posts += 1;
+          return json(200, {
+            id: BOOKING,
+            showId: id(20),
+            holdId: id(21),
+            status: 'cancelled',
+            totalPaise: 300000,
+            expiresAt: show.startsAt,
+            serverTime: show.startsAt,
+            seats: [],
+            payment: null,
+          });
+        }
+        const row = booking(5, 'confirmed');
+        const item = posts
+          ? { ...row, status: 'cancelled', canCancel: false, refundStatus: 'pending' }
+          : row;
+        return json(200, { items: [item], nextCursor: null });
+      }),
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel booking' }));
+    expect(posts).toBe(0);
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes, cancel and refund' }));
+
+    expect(await screen.findByText('Refund in progress')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel booking' })).toBeNull();
   });
 
   it('says so when there are none', async () => {

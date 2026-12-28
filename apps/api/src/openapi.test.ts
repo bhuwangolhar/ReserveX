@@ -17,6 +17,8 @@ describe('API documentation', () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/api/health',
       '/api/ready',
+      '/api/v1/admin/bookings/{id}/refund',
+      '/api/v1/admin/events/{id}/cancel',
       '/api/v1/auth/login',
       '/api/v1/auth/logout',
       '/api/v1/auth/me',
@@ -24,6 +26,7 @@ describe('API documentation', () => {
       '/api/v1/auth/register',
       '/api/v1/bookings',
       '/api/v1/bookings/{id}',
+      '/api/v1/bookings/{id}/cancel',
       '/api/v1/bookings/{id}/payment/simulate',
       '/api/v1/bookings/{id}/payment/verify',
       '/api/v1/bookings/{id}/tickets',

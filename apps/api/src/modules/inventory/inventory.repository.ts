@@ -165,6 +165,21 @@ export function createSeatHoldingRepository(db: DbExecutor) {
       return booked === booking.seatIds.length;
     },
 
+    /** Puts the seats of cancelled bookings back on sale. */
+    releaseBooked(bookingIds: string[]): Promise<number> {
+      return db.$executeRaw`
+        update show_seats
+        set status = 'available', booking_id = null, updated_at = now()
+        where booking_id = any(${bookingIds}::uuid[]) and status = 'booked'`;
+    },
+
+    async releaseHeld(holdIds: string[]): Promise<void> {
+      await db.$executeRaw`
+        update show_seats
+        set status = 'available', hold_id = null, held_until = null, updated_at = now()
+        where hold_id = any(${holdIds}::uuid[]) and status = 'held'`;
+    },
+
     /** Frees only what this hold still owns: a seat someone else has since claimed stays theirs. */
     release(showId: string, holdId: string): Promise<number> {
       return db.$executeRaw`

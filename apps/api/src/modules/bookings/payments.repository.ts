@@ -13,6 +13,7 @@ export interface OrderRow {
 export interface RefundToSend {
   providerPaymentId: string;
   amountPaise: number;
+  idempotencyKey: string;
 }
 
 /** State changes of payments and refunds. All times come from the database clock. */
@@ -71,6 +72,77 @@ export function createPaymentsRepository(db: DbExecutor) {
       return row!.id;
     },
 
+    async markCancelled(bookingIds: string[]): Promise<string[]> {
+      const rows = await db.$queryRaw<{ id: string }[]>`
+        update bookings set status = 'cancelled', cancelled_at = now()
+        where id = any(${bookingIds}::uuid[]) and status = 'confirmed'
+        returning id`;
+      return rows.map((row) => row.id);
+    },
+
+    /** The whole captured amount of each booking. */
+    async insertRefundsFor(bookingIds: string[], reason: string): Promise<string[]> {
+      const rows = await db.$queryRaw<{ id: string }[]>`
+        insert into refunds (payment_id, amount_paise, reason)
+        select id, amount_paise, ${reason} from payments
+        where booking_id = any(${bookingIds}::uuid[]) and status = 'captured'
+        on conflict (payment_id) do nothing
+        returning id`;
+      return rows.map((row) => row.id);
+    },
+
+    /** Locks the booking until commit. Another user's booking does not exist. */
+    async lockOwnForCancel(userId: string, bookingId: string, cutoffHours: number) {
+      const [row] = await db.$queryRaw<
+        { status: BookingStatus; showId: string; isOpen: boolean }[]
+      >`
+        select b.status, b.show_id as "showId",
+               s.starts_at - now() >= make_interval(hours => ${cutoffHours}::int) as "isOpen"
+        from bookings b join shows s on s.id = b.show_id
+        where b.id = ${bookingId}::uuid and b.user_id = ${userId}::uuid
+        for update of b`;
+      return row;
+    },
+
+    /** For an admin: any booking, with its refund if it has one. */
+    async lockForRefund(bookingId: string) {
+      const [booking] = await db.$queryRaw<{ status: BookingStatus; showId: string }[]>`
+        select status, show_id as "showId" from bookings
+        where id = ${bookingId}::uuid for update`;
+      if (!booking) return undefined;
+      return { ...booking, refund: await this.findRefundOf(bookingId) };
+    },
+
+    async findRefundOf(bookingId: string) {
+      const [row] = await db.$queryRaw<{ id: string; status: RefundStatus }[]>`
+        select r.id, r.status from refunds r join payments p on p.id = r.payment_id
+        where p.booking_id = ${bookingId}::uuid
+        order by r.created_at desc limit 1`;
+      return row;
+    },
+
+    /** A refund the provider rejected goes back in the queue, as a new attempt. */
+    async resetFailedRefund(refundId: string): Promise<void> {
+      await db.$executeRaw`
+        update refunds set status = 'pending', provider_refund_id = null, updated_at = now()
+        where id = ${refundId}::uuid and status = 'failed'`;
+    },
+
+    /** Pending bookings of cancelled shows: a payment that still arrives is refunded. */
+    async cancelPendingForShows(showIds: string[]): Promise<void> {
+      await db.$executeRaw`
+        update bookings set status = 'cancelled', cancelled_at = now()
+        where show_id = any(${showIds}::uuid[]) and status = 'pending_payment'`;
+    },
+
+    async confirmedOfShows(showIds: string[]): Promise<string[]> {
+      const rows = await db.$queryRaw<{ id: string }[]>`
+        select id from bookings
+        where show_id = any(${showIds}::uuid[]) and status = 'confirmed'
+        order by id for update`;
+      return rows.map((row) => row.id);
+    },
+
     /** An attempt failed. The order stays payable, so this never undoes a capture. */
     async markAttemptFailed(providerOrderId: string, reason: string): Promise<void> {
       await db.$executeRaw`
@@ -79,8 +151,12 @@ export function createPaymentsRepository(db: DbExecutor) {
     },
 
     async findRefundToSend(refundId: string): Promise<RefundToSend | undefined> {
+      // A new attempt after a rejection needs a new idempotency key, or the old answer returns.
       const [row] = await db.$queryRaw<RefundToSend[]>`
-        select p.provider_payment_id as "providerPaymentId", r.amount_paise as "amountPaise"
+        select p.provider_payment_id as "providerPaymentId", r.amount_paise as "amountPaise",
+               case when r.updated_at > r.created_at
+                    then 'refund-' || r.id || '-' || (extract(epoch from r.updated_at) * 1000)::bigint
+                    else 'refund-' || r.id end as "idempotencyKey"
         from refunds r join payments p on p.id = r.payment_id
         where r.id = ${refundId}::uuid and r.status = 'pending' and r.provider_refund_id is null`;
       return row;

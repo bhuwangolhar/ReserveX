@@ -51,6 +51,19 @@ export function registerBookingPaths(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     ...common,
+    method: 'post',
+    path: '/api/v1/bookings/{id}/cancel',
+    summary: 'Cancel a confirmed booking and refund it (until 24 hours before the show)',
+    request: { params: idParamsSchema },
+    responses: {
+      200: booking('Cancelled. Repeating the call changes nothing'),
+      ...failures,
+      409: error('BOOKING_NOT_CANCELLABLE'),
+      429: error('Too many requests'),
+    },
+  });
+  registry.registerPath({
+    ...common,
     method: 'get',
     path: '/api/v1/me/bookings',
     summary: 'Your bookings, newest first',

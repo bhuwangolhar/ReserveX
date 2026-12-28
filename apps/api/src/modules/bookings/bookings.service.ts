@@ -123,9 +123,16 @@ export function createBookingsService({
             venueCity: row.venueCity,
           },
           seats: row.seats,
+          canCancel: row.canCancel,
+          refundStatus: row.refundStatus,
         })),
         nextCursor,
       };
+    },
+
+    async cancel(userId: string, bookingId: string): Promise<Booking> {
+      await payments.cancelOwn(userId, bookingId);
+      return read(userId, bookingId);
     },
 
     /** The browser's report after checkout (B6.5). The signature is the proof, not the ids. */
