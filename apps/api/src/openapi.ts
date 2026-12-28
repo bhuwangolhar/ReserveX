@@ -5,6 +5,7 @@ import { registerBookingPaths } from './modules/bookings';
 import { registerCatalogPaths } from './modules/catalog';
 import { registerEventPaths } from './modules/events';
 import { registerHealthPaths } from './modules/health';
+import { registerSalesPaths } from './modules/sales';
 import { registerShowPaths } from './modules/shows';
 import { registerSystemPaths } from './modules/system';
 import { registerTicketPaths } from './modules/tickets';
@@ -18,6 +19,7 @@ export function buildOpenApiDocument() {
   registerCatalogPaths(registry);
   registerEventPaths(registry);
   registerShowPaths(registry);
+  registerSalesPaths(registry);
   registerHoldPaths(registry);
   registerBookingPaths(registry);
   registerTicketPaths(registry);

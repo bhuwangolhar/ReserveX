@@ -20,6 +20,7 @@ import { createCatalogCache, createCatalogModule } from './modules/catalog';
 import { createEventsModule } from './modules/events';
 import { createHoldsModule } from './modules/holds';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
+import { createSalesModule } from './modules/sales';
 import { countShows, createShowsModule } from './modules/shows';
 import { createSystemModule } from './modules/system';
 import { createTicketsModule } from './modules/tickets';
@@ -104,6 +105,7 @@ export function createApp({
       createBookingsModule({ db, env, guards, logger, gateway, payments, onSeatsChanged }),
     );
     app.use('/api/v1', createTicketsModule(db, guards));
+    app.use('/api/v1', createSalesModule(db, guards));
     app.use(
       '/api/v1',
       createEventsModule({ db, guards, writeLimiter, countShows, onEventChanged: onChange }),

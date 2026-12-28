@@ -226,3 +226,30 @@ export const seatMapSchema = z
 
 export type SeatTuple = z.infer<typeof seatTupleSchema>;
 export type SeatMap = z.infer<typeof seatMapSchema>;
+
+// ---- Sales ----
+
+const salesCounts = {
+  seats: z.int(),
+  sold: z.int(),
+  held: z.int(),
+  available: z.int(),
+  /** Paid for confirmed bookings, at the price of the day. */
+  revenuePaise: z.int(),
+};
+
+export const showSalesSchema = z
+  .object({
+    showId: z.uuid(),
+    startsAt: z.iso.datetime(),
+    event: z.object({ id: z.uuid(), title: z.string() }),
+    venueName: z.string(),
+    bookings: z.int(),
+    totals: z.object(salesCounts),
+    sections: z.array(
+      z.object({ id: z.uuid(), name: z.string(), pricePaise: z.int(), ...salesCounts }),
+    ),
+  })
+  .meta({ id: 'ShowSales' });
+
+export type ShowSales = z.infer<typeof showSalesSchema>;
