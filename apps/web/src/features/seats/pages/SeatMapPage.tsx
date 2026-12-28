@@ -85,6 +85,11 @@ function SeatPicker({ map, canBook }: { map: SeatMap; canBook: boolean }) {
             <HoldPanel
               active={hold.active}
               onRelease={hold.release}
+              onCheckout={() => {
+                const { id } = hold.active!.hold;
+                hold.keepForCheckout();
+                void navigate(`/checkout/${id}`);
+              }}
               isReleasing={hold.isReleasing}
             />
           ) : (

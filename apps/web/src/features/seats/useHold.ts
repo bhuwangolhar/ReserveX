@@ -33,6 +33,9 @@ const isUnknownOutcome = (error: unknown) =>
   error.status >= 500 ||
   error.code === 'REQUEST_IN_PROGRESS';
 
+/** Remembers the hold taken to checkout, so that coming back shows it again. */
+const checkoutKey = (showId: string) => `checkout-hold:${showId}`;
+
 async function load(holdId: string): Promise<ActiveHold | null> {
   const sentAt = Date.now();
   const hold = await fetchHold(holdId);
@@ -149,6 +152,20 @@ export function useHold(
     };
   }, [active, expire, keep, refreshSeats]);
 
+  // Back from checkout: show the hold again, and release on leave applies once more.
+  useEffect(() => {
+    const stored = sessionStorage.getItem(checkoutKey(showId));
+    if (!stored) return;
+    load(stored).then(
+      (next) => {
+        if (!isMounted.current) return;
+        sessionStorage.removeItem(checkoutKey(showId));
+        if (next) keep(next);
+      },
+      () => undefined,
+    );
+  }, [showId, keep]);
+
   // Release on leave: another page in the app, a reload, or a closed tab.
   useEffect(() => {
     isMounted.current = true;
@@ -180,5 +197,11 @@ export function useHold(
       if (active) release.mutate(active.hold.id);
     },
     isReleasing: release.isPending,
+    /** Hands the hold to checkout, which must not lose it when this page goes. */
+    keepForCheckout: () => {
+      if (!holdId.current) return;
+      sessionStorage.setItem(checkoutKey(showId), holdId.current);
+      holdId.current = null;
+    },
   };
 }

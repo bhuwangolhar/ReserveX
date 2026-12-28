@@ -47,6 +47,14 @@ export function MyBookingsPage() {
                 Seats {booking.seats.join(', ')} · {formatPaise(booking.totalPaise)}
               </p>
               <p className="text-sm font-medium">{STATUS_LABELS[booking.status]}</p>
+              {booking.status === 'pending_payment' && (
+                <Link
+                  to={`/bookings/${booking.id}`}
+                  className="inline-flex min-h-11 items-center underline"
+                >
+                  Continue
+                </Link>
+              )}
               {booking.status === 'confirmed' && (
                 <Link
                   to={`/bookings/${booking.id}/tickets`}

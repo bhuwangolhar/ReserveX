@@ -6,10 +6,12 @@ import { Countdown } from './Countdown';
 export function HoldPanel({
   active: { hold, deadline },
   onRelease,
+  onCheckout,
   isReleasing,
 }: {
   active: ActiveHold;
   onRelease: () => void;
+  onCheckout: () => void;
   isReleasing: boolean;
 }) {
   return (
@@ -28,9 +30,9 @@ export function HoldPanel({
           {isReleasing ? 'Releasing...' : 'Release seats'}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Payment is coming soon. Leaving this page releases the seats.
-      </p>
+      <Button className="h-11 w-full" disabled={isReleasing} onClick={onCheckout}>
+        Proceed to payment
+      </Button>
     </section>
   );
 }

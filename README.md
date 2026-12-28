@@ -88,8 +88,11 @@ a payment is applied once. A payment that arrives after the seats were taken is 
 test mode.
 
 A confirmed booking gets one ticket per seat with a signed QR code (**My bookings** in the web app),
-and an email with a link to it (locally in Mailpit). Until checkout exists, create one with
-`node --env-file=.env scripts/demo-ticket.mjs` (needs `FAKE_GATEWAY_SECRET` and a seeded database).
+and an email with a link to it (locally in Mailpit).
+
+Checkout: hold seats, then **Proceed to payment**. With the fake provider a demo window stands in
+for Razorpay; with `PAYMENT_PROVIDER=razorpay` the test-mode Razorpay Checkout opens. The booking page
+polls until the payment is confirmed or refunded.
 
 ## API docs
 
