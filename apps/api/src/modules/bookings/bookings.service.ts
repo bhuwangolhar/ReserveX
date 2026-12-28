@@ -1,7 +1,8 @@
-import type { Booking, VerifyPaymentInput } from '@reservex/shared';
+import type { Booking, MyBookingList, VerifyPaymentInput } from '@reservex/shared';
 import type { Logger } from 'pino';
 import { NotFoundError } from '../../common/errors/app-error';
 import { toLogSafeError } from '../../common/errors/log-safe-error';
+import { decodeCursor, toPage } from '../../common/pagination';
 import type { PaymentGateway } from '../../common/payments/payment-gateway';
 import { createUnitOfWork } from '../../common/unit-of-work';
 import { withTimeout } from '../../common/with-timeout';
@@ -82,6 +83,27 @@ export function createBookingsService({
 
   return {
     get: read,
+
+    async listOwn(userId: string, limit: number, cursor?: string): Promise<MyBookingList> {
+      const after = cursor ? decodeCursor(cursor) : undefined;
+      const { items, nextCursor } = toPage(await bookings.listOwn(userId, limit, after), limit);
+      return {
+        items: items.map((row) => ({
+          id: row.id,
+          status: row.status,
+          totalPaise: row.totalPaise,
+          createdAt: row.createdAt.toISOString(),
+          show: {
+            startsAt: row.startsAt.toISOString(),
+            eventTitle: row.eventTitle,
+            venueName: row.venueName,
+            venueCity: row.venueCity,
+          },
+          seats: row.seats,
+        })),
+        nextCursor,
+      };
+    },
 
     /** The browser's report after checkout (B6.5). The signature is the proof, not the ids. */
     async verifyPayment(userId: string, bookingId: string, input: VerifyPaymentInput) {

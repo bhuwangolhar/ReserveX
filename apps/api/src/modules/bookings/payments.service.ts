@@ -6,6 +6,7 @@ import { createUnitOfWork } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
 import { convertHold, lockOwnedHold } from '../holds';
 import { createSeatHoldingRepository } from '../inventory';
+import { issueTickets } from '../tickets';
 import { createPaymentsRepository } from './payments.repository';
 
 const TRANSACTION = { maxWait: 5_000, timeout: 10_000 };
@@ -25,6 +26,10 @@ export interface PaymentsDependencies {
   onSeatsChanged: (showId: string) => Promise<void>;
   /** Called once a refund row is committed. The sweeper sends it anyway if this is lost. */
   onRefundDue: (refundId: string) => void;
+  /** Signs the QR tokens of new tickets. */
+  qrSecret: string;
+  /** Called once a booking is confirmed. The sweeper sends the email if this is lost. */
+  onConfirmed: (bookingId: string) => void;
 }
 
 /** Everything that moves a booking's money state. */
@@ -34,6 +39,8 @@ export function createPaymentsService({
   logger,
   onSeatsChanged,
   onRefundDue,
+  qrSecret,
+  onConfirmed,
 }: PaymentsDependencies) {
   const unitOfWork = createUnitOfWork(db);
   const payments = createPaymentsRepository(db);
@@ -54,7 +61,7 @@ export function createPaymentsService({
       return;
     }
 
-    const outcome = await unitOfWork<{ refundId?: string; seatsChanged?: boolean }>(async (tx) => {
+    const outcome = await unitOfWork<{ refundId?: string; confirmed?: boolean }>(async (tx) => {
       // Hold before booking: the order releasing uses, so the two cannot deadlock.
       await lockOwnedHold(tx, order.userId, holdId);
       const repository = createPaymentsRepository(tx);
@@ -73,11 +80,12 @@ export function createPaymentsService({
       });
       if (booking.status === 'cancelled') return refund('booking_cancelled');
 
+      const seatIds = await repository.seatIds(bookingId);
       const booked = await createSeatHoldingRepository(tx).book({
         id: bookingId,
         showId,
         holdId,
-        seatIds: await repository.seatIds(bookingId),
+        seatIds,
       });
       if (!booked) {
         await repository.setBookingStatus(bookingId, 'failed');
@@ -85,11 +93,15 @@ export function createPaymentsService({
       }
       await repository.setBookingStatus(bookingId, 'confirmed');
       await convertHold(tx, holdId);
-      return { seatsChanged: true };
+      await issueTickets(tx, { bookingId, showId, seatIds }, qrSecret);
+      return { confirmed: true };
     }, TRANSACTION);
 
     if (outcome.refundId) onRefundDue(outcome.refundId);
-    if (outcome.seatsChanged) await onSeatsChanged(showId);
+    if (outcome.confirmed) {
+      onConfirmed(bookingId);
+      await onSeatsChanged(showId);
+    }
   }
 
   /** Safe to repeat: the refund id is the provider idempotency key. */

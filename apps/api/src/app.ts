@@ -22,6 +22,7 @@ import { createHoldsModule } from './modules/holds';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
 import { countShows, createShowsModule } from './modules/shows';
 import { createSystemModule } from './modules/system';
+import { createTicketsModule } from './modules/tickets';
 import { createWebhooksModule } from './modules/webhooks';
 import { buildOpenApiDocument } from './openapi';
 
@@ -59,7 +60,8 @@ export function createApp({
   app.use(createCors(env.CORS_ORIGINS));
   const catalogCache = createCatalogCache(cache, logger);
   const onSeatsChanged = (showId: string) => catalogCache.seatsChanged(showId);
-  const payments = db && createPayments({ db, gateway, logger, jobs, onSeatsChanged });
+  const qrSecret = env.QR_SECRET;
+  const payments = db && createPayments({ db, gateway, logger, jobs, onSeatsChanged, qrSecret });
   // Before express.json: a webhook signature covers the exact bytes received.
   if (db && payments) {
     app.use('/api/v1', createWebhooksModule({ db, gateway, logger, payments }));
@@ -101,6 +103,7 @@ export function createApp({
       '/api/v1',
       createBookingsModule({ db, env, guards, logger, gateway, payments, onSeatsChanged }),
     );
+    app.use('/api/v1', createTicketsModule(db, guards));
     app.use(
       '/api/v1',
       createEventsModule({ db, guards, writeLimiter, countShows, onEventChanged: onChange }),

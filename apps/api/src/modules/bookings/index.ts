@@ -8,6 +8,7 @@ import type { Transaction } from '../../common/unit-of-work';
 import type { Env } from '../../config/env';
 import type { Database } from '../../db/client';
 import { authUser, type AuthGuards } from '../auth';
+import { scheduleTicketEmail } from '../tickets';
 import { createBookingsController } from './bookings.controller';
 import { scheduleRefund } from './bookings.jobs';
 import { createBookingsRepository } from './bookings.repository';
@@ -34,11 +35,15 @@ export function createPayments({
   logger: Logger;
   jobs?: JobQueue | undefined;
   onSeatsChanged: (showId: string) => Promise<void>;
+  qrSecret: string;
 }): PaymentsService {
   return createPaymentsService({
     ...dependencies,
     onRefundDue: (refundId) => {
       if (jobs) scheduleRefund(jobs, dependencies.logger, refundId);
+    },
+    onConfirmed: (bookingId) => {
+      if (jobs) scheduleTicketEmail(jobs, dependencies.logger, bookingId);
     },
   });
 }

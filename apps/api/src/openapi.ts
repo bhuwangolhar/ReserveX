@@ -7,6 +7,7 @@ import { registerEventPaths } from './modules/events';
 import { registerHealthPaths } from './modules/health';
 import { registerShowPaths } from './modules/shows';
 import { registerSystemPaths } from './modules/system';
+import { registerTicketPaths } from './modules/tickets';
 import { registerWebhookPaths } from './modules/webhooks';
 
 export function buildOpenApiDocument() {
@@ -19,6 +20,7 @@ export function buildOpenApiDocument() {
   registerShowPaths(registry);
   registerHoldPaths(registry);
   registerBookingPaths(registry);
+  registerTicketPaths(registry);
   registerWebhookPaths(registry);
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',

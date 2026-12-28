@@ -1,5 +1,7 @@
 import type { Logger } from 'pino';
 import type { CacheStore } from '../common/cache/cache-store';
+import type { EmailSender } from '../common/email/email-sender';
+import { createFakeEmailSender } from '../common/email/fake-email-sender';
 import {
   IDEMPOTENCY_CLEANUP_EVERY_MS,
   IDEMPOTENCY_CLEANUP_JOB,
@@ -15,6 +17,7 @@ import type { PaymentGateway } from '../common/payments/payment-gateway';
 import { createBookingJobs, RECONCILE_EVERY_MS, RECONCILE_JOB } from '../modules/bookings';
 import { createCatalogCache } from '../modules/catalog';
 import { createHoldJobs, HOLD_SWEEP_EVERY_MS, HOLD_SWEEP_JOB } from '../modules/holds';
+import { createTicketJobs } from '../modules/tickets';
 
 /** Schedules from earlier versions that may still be stored in Redis. */
 const RETIRED_SCHEDULES = ['system.heartbeat'];
@@ -24,6 +27,9 @@ export interface JobDependencies {
   logger: Logger;
   cache?: CacheStore | undefined;
   gateway?: PaymentGateway | undefined;
+  qrSecret: string;
+  email?: EmailSender | undefined;
+  webUrl?: string | undefined;
 }
 
 export function createJobQueue(env: Pick<Env, 'REDIS_URL'>, logger: Logger): JobQueue {
@@ -37,18 +43,24 @@ export function createJobHandlers({
   logger,
   cache,
   gateway = createFakePaymentGateway(),
+  qrSecret,
+  email = createFakeEmailSender(logger),
+  webUrl = 'http://localhost:5173',
 }: JobDependencies): JobHandlers {
   const catalogCache = createCatalogCache(cache, logger);
   const onSeatsChanged = (showId: string) => catalogCache.seatsChanged(showId);
   const holdJobs = createHoldJobs({ db, logger, onSeatsChanged });
-  const bookingJobs = createBookingJobs({ db, logger, gateway, onSeatsChanged });
+  const bookingJobs = createBookingJobs({ db, logger, gateway, onSeatsChanged, qrSecret });
+  const ticketJobs = createTicketJobs({ db, logger, email, webUrl });
   return {
     ...holdJobs,
     ...bookingJobs.handlers,
+    ...ticketJobs.handlers,
     // One sweeper (B6.6): holds and seats first, then the bookings that were never paid.
     async [HOLD_SWEEP_JOB](data) {
       await holdJobs[HOLD_SWEEP_JOB]!(data);
       await bookingJobs.sweep();
+      await ticketJobs.sweep();
     },
     async [IDEMPOTENCY_CLEANUP_JOB]() {
       await createIdempotencyRepository(db).deleteExpired();

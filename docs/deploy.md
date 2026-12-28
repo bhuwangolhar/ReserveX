@@ -27,6 +27,8 @@ Generate the JWT secret with:
 
 Changing it invalidates all access tokens; clients recover with their refresh cookie.
 
+Generate `QR_SECRET` the same way, separately, and keep it: changing it invalidates issued tickets. The API does not start without it, so add it before deploying.
+
 ## Seed the hosted database
 
 Creates the demo accounts, 3 venues, 10 events and 20 shows. Safe to repeat: it also moves past shows into the future. Run it from your machine; Render needs no extra variable.
@@ -59,6 +61,8 @@ Creates the demo accounts, 3 venues, 10 events and 20 shows. Safe to repeat: it 
 | DB_POOL_MAX             | 5                                           |
 | RUN_MIGRATIONS_ON_BOOT  | true                                        |
 | JWT_ACCESS_SECRET       | random, 32+ characters (secret)             |
+| QR_SECRET               | random, 32+ characters (secret)             |
+| WEB_URL                 | https://reservex.bhuvangolhar.space         |
 | REFRESH_TOKEN_TTL_DAYS  | 7                                           |
 | AUTH_RATE_LIMIT_MAX     | 10                                          |
 | REDIS_URL               | internal Key Value URL (secret)             |

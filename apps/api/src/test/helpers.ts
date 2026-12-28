@@ -7,6 +7,7 @@ export function buildTestEnv(overrides: Partial<Env> = {}): Env {
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     JWT_ACCESS_SECRET: 'test-only-secret-at-least-32-characters',
+    QR_SECRET: 'test-only-qr-secret-at-least-32-characters',
     // Never connected to: tests that need a database use createTestDatabase().
     DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:1/unused_test',
   });

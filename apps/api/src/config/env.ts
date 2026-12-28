@@ -59,6 +59,10 @@ export const envSchema = z
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
     EMAIL_FROM: z.string().min(1).default('ReserveX <tickets@reservex.local>'),
     JWT_ACCESS_SECRET: z.string({ error: 'is required' }).min(32, 'must be at least 32 characters'),
+    // Signs ticket QR codes. Changing it makes every issued ticket invalid.
+    QR_SECRET: z.string({ error: 'is required' }).min(32, 'must be at least 32 characters'),
+    // Where the web app is, for links in emails.
+    WEB_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:5173'),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
     // How long chosen seats stay reserved before payment.
     HOLD_TTL_SECONDS: z.coerce.number().int().min(5).max(1800).default(600),

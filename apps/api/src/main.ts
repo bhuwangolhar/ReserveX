@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { createMemoryCacheStore } from './common/cache/memory-cache-store';
 import { createRedisCacheStore } from './common/cache/redis-cache-store';
+import { createEmailSender } from './common/email/create-email-sender';
 import { createPaymentGateway } from './common/payments/create-payment-gateway';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
@@ -37,7 +38,15 @@ const jobs = createJobQueue(env, logger);
 const gateway = createPaymentGateway(env);
 // Without Redis there is no other process that could run them.
 if (env.RUN_WORKER_IN_API || !env.REDIS_URL)
-  startJobProcessing(jobs, { db, logger, cache, gateway });
+  startJobProcessing(jobs, {
+    db,
+    logger,
+    cache,
+    gateway,
+    email: createEmailSender(env, logger),
+    qrSecret: env.QR_SECRET,
+    webUrl: env.WEB_URL,
+  });
 const redisReadiness = env.REDIS_URL ? createRedisReadiness(env.REDIS_URL, logger) : undefined;
 
 const app = createApp({
