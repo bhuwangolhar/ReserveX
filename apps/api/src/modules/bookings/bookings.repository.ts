@@ -18,6 +18,7 @@ export interface NewBooking {
 interface BookingRow {
   id: string;
   showId: string;
+  holdId: string;
   status: BookingStatus;
   totalPaise: number;
   expiresAt: Date;
@@ -67,7 +68,7 @@ export function createBookingsRepository(db: DbExecutor) {
     /** Another user's booking does not exist. One past its grace time reads as expired. */
     async find(userId: string, bookingId: string): Promise<Booking | undefined> {
       const [row] = await db.$queryRaw<BookingRow[]>`
-        select b.id, b.show_id as "showId",
+        select b.id, b.show_id as "showId", b.hold_id as "holdId",
                case when b.status = 'pending_payment' and b.grace_until < now() then 'expired'
                     else b.status end as status,
                b.total_paise as "totalPaise", h.expires_at as "expiresAt", now() as "serverTime",
@@ -93,6 +94,7 @@ export function createBookingsRepository(db: DbExecutor) {
       return {
         id: row.id,
         showId: row.showId,
+        holdId: row.holdId,
         status: row.status,
         totalPaise: row.totalPaise,
         expiresAt: row.expiresAt.toISOString(),
@@ -106,6 +108,7 @@ export function createBookingsRepository(db: DbExecutor) {
                 orderId: row.orderId!,
                 amountPaise: row.amountPaise!,
                 currency: 'INR',
+                keyId: null,
               },
       };
     },

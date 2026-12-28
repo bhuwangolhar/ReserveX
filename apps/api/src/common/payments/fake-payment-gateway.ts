@@ -34,6 +34,12 @@ export function createFakePaymentGateway({
 
   return {
     provider: 'fake',
+    publicKeyId: null,
+
+    simulateCheckout(providerOrderId) {
+      const providerPaymentId = `pay_fake_${randomUUID()}`;
+      return { providerPaymentId, signature: signPayment(providerOrderId, providerPaymentId) };
+    },
 
     async createOrder({ amountPaise }) {
       await Promise.resolve();

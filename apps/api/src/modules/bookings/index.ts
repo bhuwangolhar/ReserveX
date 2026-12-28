@@ -71,6 +71,7 @@ export function createBookingsModule({
   return createBookingsRouter(createBookingsController(service), {
     writeLimiter: createRateLimiter(env.HOLD_RATE_LIMIT_MAX),
     customer: [guards.requireAuth, guards.requireRole('customer')],
+    canSimulate: gateway.simulateCheckout !== undefined,
     idempotent: createIdempotency(db, (req) => authUser(req).userId),
   });
 }

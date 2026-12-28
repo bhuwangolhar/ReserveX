@@ -9,7 +9,12 @@ import { withTimeout } from '../../common/with-timeout';
 import type { Database } from '../../db/client';
 import { lockOwnedHold, releaseLockedHold } from '../holds';
 import { createSeatHoldingRepository } from '../inventory';
-import { holdNotActive, invalidSignature, paymentProviderError } from './bookings.errors';
+import {
+  bookingNotPayable,
+  holdNotActive,
+  invalidSignature,
+  paymentProviderError,
+} from './bookings.errors';
 import { createBookingsRepository } from './bookings.repository';
 import type { PaymentsService } from './payments.service';
 
@@ -78,11 +83,29 @@ export function createBookingsService({
   async function read(userId: string, bookingId: string): Promise<Booking> {
     const booking = await bookings.find(userId, bookingId);
     if (!booking) throw new NotFoundError('Booking not found');
+    // The key id is configuration, not data: only the active provider's orders get one.
+    if (booking.payment?.provider === gateway.provider) {
+      booking.payment.keyId = gateway.publicKeyId;
+    }
     return booking;
   }
 
   return {
     get: read,
+
+    /** What Razorpay Checkout would hand the browser, made up by the fake provider. */
+    async simulateCheckout(userId: string, bookingId: string): Promise<VerifyPaymentInput> {
+      const { status, payment } = await read(userId, bookingId);
+      if (status !== 'pending_payment' || payment?.provider !== gateway.provider) {
+        throw bookingNotPayable();
+      }
+      const paid = gateway.simulateCheckout!(payment.orderId);
+      return {
+        razorpay_order_id: payment.orderId,
+        razorpay_payment_id: paid.providerPaymentId,
+        razorpay_signature: paid.signature,
+      };
+    },
 
     async listOwn(userId: string, limit: number, cursor?: string): Promise<MyBookingList> {
       const after = cursor ? decodeCursor(cursor) : undefined;

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { createFakePaymentGateway } from '../../common/payments/fake-payment-gateway';
+import { createRazorpayGateway } from '../../common/payments/razorpay-gateway';
 import { createUnitOfWork } from '../../common/unit-of-work';
 import { createJobHandlers } from '../../jobs';
 import { createTestDatabase } from '../../test/database';
@@ -270,5 +271,30 @@ describe('refunds and reconciliation', () => {
     await jobs()[RECONCILE_JOB]!({});
 
     await expect(state()).resolves.toMatchObject({ bookings: ['pending_payment'], booked: 0 });
+  });
+});
+
+describe('POST /bookings/:id/payment/simulate (fake provider only)', () => {
+  it('hands the owner values that verify, then refuses a paid booking', async () => {
+    const booking = await booked();
+    const path = `/bookings/${booking.id}/payment/simulate`;
+
+    await post(path, {}, await signedIn('ravi')).expect(404);
+    const paid = await post(path, {}).expect(200);
+    const res = await post(`/bookings/${booking.id}/payment/verify`, paid.body as object);
+
+    expect(res.body).toMatchObject({ status: 'confirmed', holdId: booking.holdId });
+    const again = await post(path, {}).expect(409);
+    expect(again.body).toMatchObject({ error: { code: 'BOOKING_NOT_PAYABLE' } });
+  });
+
+  it('does not exist with a real provider', async () => {
+    const real = createRazorpayGateway({ keyId: 'k', keySecret: 's', webhookSecret: 'w' });
+    const other = createApp({ env, logger, db: database.db, gateway: real });
+
+    await request(other)
+      .post('/api/v1/bookings/00000000-0000-4000-8000-000000000000/payment/simulate')
+      .set('Authorization', token)
+      .expect(404);
   });
 });

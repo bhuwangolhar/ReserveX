@@ -65,6 +65,19 @@ export function registerBookingPaths(registry: OpenAPIRegistry): void {
   registry.registerPath({
     ...common,
     method: 'post',
+    path: '/api/v1/bookings/{id}/payment/simulate',
+    summary: 'Demo checkout: exists only with PAYMENT_PROVIDER=fake',
+    request: { params: idParamsSchema },
+    responses: {
+      200: { description: 'Values to verify', ...jsonContent(verifyPaymentSchema) },
+      ...failures,
+      409: error('BOOKING_NOT_PAYABLE'),
+      429: error('Too many requests'),
+    },
+  });
+  registry.registerPath({
+    ...common,
+    method: 'post',
     path: '/api/v1/bookings/{id}/payment/verify',
     summary: 'Confirm a payment with the values from checkout',
     request: { params: idParamsSchema, body: jsonContent(verifyPaymentSchema) },

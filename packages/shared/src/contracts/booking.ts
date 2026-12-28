@@ -19,6 +19,7 @@ export const bookingSchema = z
   .object({
     id: z.uuid(),
     showId: z.uuid(),
+    holdId: z.uuid(),
     status: z.enum(BOOKING_STATUSES),
     totalPaise: z.int(),
     /** When the seats stop being reserved for this booking. */
@@ -40,6 +41,8 @@ export const bookingSchema = z
         orderId: z.string(),
         amountPaise: z.int(),
         currency: z.literal('INR'),
+        /** The public key id checkout needs. Null for the fake provider. */
+        keyId: z.string().nullable(),
       })
       .nullable(),
   })
