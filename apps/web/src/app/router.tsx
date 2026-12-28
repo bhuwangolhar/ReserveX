@@ -9,6 +9,12 @@ import { CheckoutPage } from '@/features/checkout/pages/CheckoutPage';
 import { EventDetailPage } from '@/features/catalog/pages/EventDetailPage';
 import { EventListPage } from '@/features/catalog/pages/EventListPage';
 import { SeatMapPage } from '@/features/seats/pages/SeatMapPage';
+import { DashboardPage } from '@/features/organizer/pages/DashboardPage';
+import { ManageEventPage } from '@/features/organizer/pages/ManageEventPage';
+import { NewEventPage } from '@/features/organizer/pages/NewEventPage';
+import { NewShowPage } from '@/features/organizer/pages/NewShowPage';
+import { SalesPage } from '@/features/organizer/pages/SalesPage';
+import { RequireOrganizer } from '@/features/organizer/RequireOrganizer';
 import { StatusPage } from '@/features/health/pages/StatusPage';
 import { AppLayout } from './layouts/AppLayout';
 import { RequireAuth } from './layouts/RequireAuth';
@@ -34,6 +40,16 @@ export const routes: RouteObject[] = [
           { path: 'bookings/:id/tickets', element: <TicketsPage /> },
           { path: 'bookings/:id', element: <BookingStatusPage /> },
           { path: 'checkout/:holdId', element: <CheckoutPage /> },
+          {
+            element: <RequireOrganizer />,
+            children: [
+              { path: 'organizer', element: <DashboardPage /> },
+              { path: 'organizer/events/new', element: <NewEventPage /> },
+              { path: 'organizer/events/:id', element: <ManageEventPage /> },
+              { path: 'organizer/events/:id/shows/new', element: <NewShowPage /> },
+              { path: 'organizer/shows/:id/sales', element: <SalesPage /> },
+            ],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

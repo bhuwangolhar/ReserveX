@@ -6,14 +6,21 @@ const navLink =
   'inline-flex min-h-11 items-center rounded-md px-2 text-sm whitespace-nowrap sm:px-3 aria-[current=page]:font-semibold';
 
 function AccountLink() {
-  const { status } = useSession();
+  const { status, user } = useSession();
   if (status === 'restoring') return <Skeleton className="h-5 w-16" />;
   if (status === 'authenticated') {
     return (
       <>
-        <NavLink to="/bookings" className={navLink}>
-          My bookings
-        </NavLink>
+        {user?.role === 'customer' && (
+          <NavLink to="/bookings" className={navLink}>
+            My bookings
+          </NavLink>
+        )}
+        {user?.role === 'organizer' && (
+          <NavLink to="/organizer" className={navLink}>
+            Dashboard
+          </NavLink>
+        )}
         <NavLink to="/account" className={navLink}>
           Account
         </NavLink>
