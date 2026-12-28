@@ -11,6 +11,8 @@ export default defineConfig(
     '**/dist/**',
     '**/src/generated/**',
     '**/coverage/**',
+    'e2e/report/**',
+    'e2e/test-results/**',
     '.husky/_/**',
     'apps/web/src/components/ui/**',
   ]),
