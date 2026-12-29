@@ -23,6 +23,12 @@ export interface ProviderRefund {
   status: 'pending' | 'processed' | 'failed';
 }
 
+export interface ProviderPayment {
+  providerPaymentId: string;
+  amountPaise: number;
+  status: 'created' | 'authorized' | 'captured' | 'failed' | 'refunded';
+}
+
 export interface PaymentSignature {
   providerOrderId: string;
   providerPaymentId: string;
@@ -33,6 +39,8 @@ export interface PaymentGateway {
   readonly provider: 'fake' | 'razorpay';
   createOrder(input: CreateOrderInput): Promise<PaymentOrder>;
   refund(input: RefundInput): Promise<ProviderRefund>;
+  /** Every payment attempted on an order. */
+  fetchOrderPayments(providerOrderId: string): Promise<ProviderPayment[]>;
   /** The client callback after checkout (signed with the API key secret). */
   verifyPaymentSignature(input: PaymentSignature): boolean;
   /** A webhook delivery (signed with the webhook secret, over the exact raw bytes). */

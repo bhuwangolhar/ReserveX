@@ -96,6 +96,14 @@ export function createBookingsRepository(db: DbExecutor) {
       };
     },
 
+    /** Undefined unless the booking is this user's and the order is the booking's. */
+    findOwnOrder(userId: string, bookingId: string, providerOrderId: string) {
+      return db.payment.findFirst({
+        where: { bookingId, providerOrderId, booking: { userId } },
+        select: { providerOrderId: true },
+      });
+    },
+
     /** Does nothing if a concurrent request has already stored an open order. */
     async insertPayment(
       bookingId: string,

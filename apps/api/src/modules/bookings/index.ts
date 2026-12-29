@@ -2,17 +2,21 @@ import type { Router } from 'express';
 import type { Logger } from 'pino';
 import { createIdempotency } from '../../common/idempotency/idempotency';
 import { createRateLimiter } from '../../common/middleware/rate-limit';
+import type { JobQueue } from '../../common/queue/job-queue';
 import type { PaymentGateway } from '../../common/payments/payment-gateway';
 import type { Transaction } from '../../common/unit-of-work';
 import type { Env } from '../../config/env';
 import type { Database } from '../../db/client';
 import { authUser, type AuthGuards } from '../auth';
 import { createBookingsController } from './bookings.controller';
+import { scheduleRefund } from './bookings.jobs';
 import { createBookingsRepository } from './bookings.repository';
 import { createBookingsRouter } from './bookings.routes';
 import { createBookingsService } from './bookings.service';
+import { createPaymentsService, type PaymentsService } from './payments.service';
 
-export { expireUnpaidBookings } from './bookings.jobs';
+export { createBookingJobs, RECONCILE_EVERY_MS, RECONCILE_JOB, REFUND_JOB } from './bookings.jobs';
+export type { PaymentsService } from './payments.service';
 export { registerBookingPaths } from './bookings.openapi';
 
 /** Releasing a hold gives up its booking too. Call in the releasing transaction. */
@@ -20,7 +24,27 @@ export function cancelBookingOfHold(tx: Transaction, holdId: string): Promise<vo
   return createBookingsRepository(tx).cancelPendingForHold(holdId);
 }
 
+/** The one way into payment state, shared by the callback route and the webhook. */
+export function createPayments({
+  jobs,
+  ...dependencies
+}: {
+  db: Database;
+  gateway: PaymentGateway;
+  logger: Logger;
+  jobs?: JobQueue | undefined;
+  onSeatsChanged: (showId: string) => Promise<void>;
+}): PaymentsService {
+  return createPaymentsService({
+    ...dependencies,
+    onRefundDue: (refundId) => {
+      if (jobs) scheduleRefund(jobs, dependencies.logger, refundId);
+    },
+  });
+}
+
 interface BookingsModuleDependencies {
+  payments: PaymentsService;
   db: Database;
   env: Pick<Env, 'HOLD_RATE_LIMIT_MAX'>;
   guards: AuthGuards;
@@ -36,8 +60,9 @@ export function createBookingsModule({
   logger,
   gateway,
   onSeatsChanged,
+  payments,
 }: BookingsModuleDependencies): Router {
-  const service = createBookingsService({ db, gateway, logger, onSeatsChanged });
+  const service = createBookingsService({ db, gateway, logger, onSeatsChanged, payments });
   return createBookingsRouter(createBookingsController(service), {
     writeLimiter: createRateLimiter(env.HOLD_RATE_LIMIT_MAX),
     customer: [guards.requireAuth, guards.requireRole('customer')],

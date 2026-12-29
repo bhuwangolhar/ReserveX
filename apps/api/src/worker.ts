@@ -1,4 +1,5 @@
 import { createRedisCacheStore } from './common/cache/redis-cache-store';
+import { createPaymentGateway } from './common/payments/create-payment-gateway';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
 import { createShutdownHandler } from './common/shutdown';
@@ -18,7 +19,8 @@ const pool = createPool({ connectionString: env.DATABASE_URL, max: env.DB_POOL_M
 // Only to drop entries the API cached: both processes use the same Redis.
 const cache = env.CACHE_ENABLED ? createRedisCacheStore(env.REDIS_URL, logger) : undefined;
 const jobs = createJobQueue(env, logger);
-startJobProcessing(jobs, { db: createDb(pool), logger, cache });
+const gateway = createPaymentGateway(env);
+startJobProcessing(jobs, { db: createDb(pool), logger, cache, gateway });
 logger.info('Worker started');
 
 const shutdown = createShutdownHandler({

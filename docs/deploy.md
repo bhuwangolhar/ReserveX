@@ -48,28 +48,43 @@ Creates the demo accounts, 3 venues, 10 events and 20 shows. Safe to repeat: it 
 
 ## Environment (Render)
 
-| Variable               | Value                                       |
-| ---------------------- | ------------------------------------------- |
-| NODE_ENV               | production                                  |
-| LOG_LEVEL              | info                                        |
-| CORS_ORIGINS           | https://reservex.bhuvangolhar.space         |
-| TRUST_PROXY            | measured `forwardedHops`                    |
-| DATABASE_URL           | pooled string, role `reservex_app` (secret) |
-| DATABASE_DIRECT_URL    | direct string, role `neondb_owner` (secret) |
-| DB_POOL_MAX            | 5                                           |
-| RUN_MIGRATIONS_ON_BOOT | true                                        |
-| JWT_ACCESS_SECRET      | random, 32+ characters (secret)             |
-| REFRESH_TOKEN_TTL_DAYS | 7                                           |
-| AUTH_RATE_LIMIT_MAX    | 10                                          |
-| REDIS_URL              | internal Key Value URL (secret)             |
-| RUN_WORKER_IN_API      | true                                        |
-| CACHE_ENABLED          | true (default)                              |
-| HOLD_TTL_SECONDS       | 600 (default)                               |
-| HOLD_RATE_LIMIT_MAX    | 60 (default)                                |
-| PAYMENT_PROVIDER       | fake                                        |
-| EMAIL_PROVIDER         | fake (Render free blocks SMTP)              |
+| Variable                | Value                                       |
+| ----------------------- | ------------------------------------------- |
+| NODE_ENV                | production                                  |
+| LOG_LEVEL               | info                                        |
+| CORS_ORIGINS            | https://reservex.bhuvangolhar.space         |
+| TRUST_PROXY             | measured `forwardedHops`                    |
+| DATABASE_URL            | pooled string, role `reservex_app` (secret) |
+| DATABASE_DIRECT_URL     | direct string, role `neondb_owner` (secret) |
+| DB_POOL_MAX             | 5                                           |
+| RUN_MIGRATIONS_ON_BOOT  | true                                        |
+| JWT_ACCESS_SECRET       | random, 32+ characters (secret)             |
+| REFRESH_TOKEN_TTL_DAYS  | 7                                           |
+| AUTH_RATE_LIMIT_MAX     | 10                                          |
+| REDIS_URL               | internal Key Value URL (secret)             |
+| RUN_WORKER_IN_API       | true                                        |
+| CACHE_ENABLED           | true (default)                              |
+| HOLD_TTL_SECONDS        | 600 (default)                               |
+| HOLD_RATE_LIMIT_MAX     | 60 (default)                                |
+| PAYMENT_PROVIDER        | razorpay                                    |
+| RAZORPAY_KEY_ID         | test-mode key id, `rzp_test_...` (secret)   |
+| RAZORPAY_KEY_SECRET     | test-mode key secret (secret)               |
+| RAZORPAY_WEBHOOK_SECRET | random, 16+ characters (secret)             |
+| EMAIL_PROVIDER          | fake (Render free blocks SMTP)              |
 
 Render provides `PORT`. Vercel needs no variables.
+
+## Razorpay (test mode only)
+
+1. Razorpay Dashboard in **Test Mode**: Account & Settings, API Keys, generate. Put the key id and secret into Render.
+2. Account & Settings, Payment Capture: **Automatic** capture.
+3. Generate a webhook secret (the JWT command above works) and set it as `RAZORPAY_WEBHOOK_SECRET` in Render. Set `PAYMENT_PROVIDER=razorpay` and deploy.
+4. Still in Test Mode: Account & Settings, Webhooks, Add New Webhook (test-mode OTP: 754081).
+   - URL: `https://api.reservex.bhuvangolhar.space/api/v1/webhooks/razorpay` (the API domain, not the web rewrite).
+   - Secret: the same value as in Render.
+   - Events: `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`.
+
+A sleeping server can miss deliveries. The checkout callback confirms normal payments, and the reconcile job (at boot and every 10 minutes) asks Razorpay about the rest.
 
 ## Redis (Render Key Value)
 

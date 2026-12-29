@@ -15,13 +15,14 @@ import type { JobQueue } from './common/queue/job-queue';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
 import { createAuthGuards, createAuthModule } from './modules/auth';
-import { cancelBookingOfHold, createBookingsModule } from './modules/bookings';
+import { cancelBookingOfHold, createBookingsModule, createPayments } from './modules/bookings';
 import { createCatalogCache, createCatalogModule } from './modules/catalog';
 import { createEventsModule } from './modules/events';
 import { createHoldsModule } from './modules/holds';
 import { createHealthModule, type ReadinessCheck } from './modules/health';
 import { countShows, createShowsModule } from './modules/shows';
 import { createSystemModule } from './modules/system';
+import { createWebhooksModule } from './modules/webhooks';
 import { buildOpenApiDocument } from './openapi';
 
 const JSON_BODY_LIMIT = '100kb';
@@ -56,6 +57,13 @@ export function createApp({
   app.use(createHttpLogger(logger));
   app.use(helmet());
   app.use(createCors(env.CORS_ORIGINS));
+  const catalogCache = createCatalogCache(cache, logger);
+  const onSeatsChanged = (showId: string) => catalogCache.seatsChanged(showId);
+  const payments = db && createPayments({ db, gateway, logger, jobs, onSeatsChanged });
+  // Before express.json: a webhook signature covers the exact bytes received.
+  if (db && payments) {
+    app.use('/api/v1', createWebhooksModule({ db, gateway, logger, payments }));
+  }
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(cookieParser());
 
@@ -69,15 +77,13 @@ export function createApp({
   app.use('/api', healthModule);
 
   app.use('/api', createDocsRouter(buildOpenApiDocument()));
-  if (db) {
+  if (db && payments) {
     app.use('/api/v1/auth', createAuthModule({ db, env }));
     app.use('/api/v1/system', createSystemModule(db));
 
     const guards = createAuthGuards(env.JWT_ACCESS_SECRET);
     const writeLimiter = createRateLimiter(WRITE_LIMIT);
-    const catalogCache = createCatalogCache(cache, logger);
     const onChange = () => catalogCache.eventsChanged();
-    const onSeatsChanged = (showId: string) => catalogCache.seatsChanged(showId);
     app.use('/api/v1', createCatalogModule({ db, guards, cache: catalogCache }));
     app.use(
       '/api/v1',
@@ -91,7 +97,10 @@ export function createApp({
         onRelease: cancelBookingOfHold,
       }),
     );
-    app.use('/api/v1', createBookingsModule({ db, env, guards, logger, gateway, onSeatsChanged }));
+    app.use(
+      '/api/v1',
+      createBookingsModule({ db, env, guards, logger, gateway, payments, onSeatsChanged }),
+    );
     app.use(
       '/api/v1',
       createEventsModule({ db, guards, writeLimiter, countShows, onEventChanged: onChange }),

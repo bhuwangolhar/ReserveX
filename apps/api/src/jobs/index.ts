@@ -10,7 +10,9 @@ import type { JobHandlers, JobQueue } from '../common/queue/job-queue';
 import { createMemoryQueue } from '../common/queue/memory-queue';
 import type { Env } from '../config/env';
 import type { Database } from '../db/client';
-import { expireUnpaidBookings } from '../modules/bookings';
+import { createFakePaymentGateway } from '../common/payments/fake-payment-gateway';
+import type { PaymentGateway } from '../common/payments/payment-gateway';
+import { createBookingJobs, RECONCILE_EVERY_MS, RECONCILE_JOB } from '../modules/bookings';
 import { createCatalogCache } from '../modules/catalog';
 import { createHoldJobs, HOLD_SWEEP_EVERY_MS, HOLD_SWEEP_JOB } from '../modules/holds';
 
@@ -21,6 +23,7 @@ export interface JobDependencies {
   db: Database;
   logger: Logger;
   cache?: CacheStore | undefined;
+  gateway?: PaymentGateway | undefined;
 }
 
 export function createJobQueue(env: Pick<Env, 'REDIS_URL'>, logger: Logger): JobQueue {
@@ -29,19 +32,23 @@ export function createJobQueue(env: Pick<Env, 'REDIS_URL'>, logger: Logger): Job
     : createMemoryQueue({ logger });
 }
 
-export function createJobHandlers({ db, logger, cache }: JobDependencies): JobHandlers {
+export function createJobHandlers({
+  db,
+  logger,
+  cache,
+  gateway = createFakePaymentGateway(),
+}: JobDependencies): JobHandlers {
   const catalogCache = createCatalogCache(cache, logger);
-  const holdJobs = createHoldJobs({
-    db,
-    logger,
-    onSeatsChanged: (showId) => catalogCache.seatsChanged(showId),
-  });
+  const onSeatsChanged = (showId: string) => catalogCache.seatsChanged(showId);
+  const holdJobs = createHoldJobs({ db, logger, onSeatsChanged });
+  const bookingJobs = createBookingJobs({ db, logger, gateway, onSeatsChanged });
   return {
     ...holdJobs,
+    ...bookingJobs.handlers,
     // One sweeper (B6.6): holds and seats first, then the bookings that were never paid.
     async [HOLD_SWEEP_JOB](data) {
       await holdJobs[HOLD_SWEEP_JOB]!(data);
-      await expireUnpaidBookings(db, logger);
+      await bookingJobs.sweep();
     },
     async [IDEMPOTENCY_CLEANUP_JOB]() {
       await createIdempotencyRepository(db).deleteExpired();
@@ -59,6 +66,7 @@ export function startJobProcessing(queue: JobQueue, dependencies: JobDependencie
   // Not awaited: with Redis down these wait for a reconnect, and boot must not wait with them.
   // A schedule also runs at once, which catches up after the host has been asleep.
   queue.schedule(HOLD_SWEEP_JOB, HOLD_SWEEP_EVERY_MS).catch(warn);
+  queue.schedule(RECONCILE_JOB, RECONCILE_EVERY_MS).catch(warn);
   queue.schedule(IDEMPOTENCY_CLEANUP_JOB, IDEMPOTENCY_CLEANUP_EVERY_MS).catch(warn);
   for (const name of RETIRED_SCHEDULES) queue.unschedule(name).catch(warn);
 }

@@ -92,6 +92,10 @@ export function createHoldsRepository(db: DbExecutor) {
         update seat_holds h set status = 'expired' from due where h.id = due.id`;
     },
 
+    async markConverted(holdId: string): Promise<void> {
+      await db.$executeRaw`update seat_holds set status = 'converted' where id = ${holdId}::uuid`;
+    },
+
     async markReleased(holdId: string): Promise<void> {
       await db.$executeRaw`update seat_holds set status = 'released' where id = ${holdId}::uuid`;
     },

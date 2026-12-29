@@ -24,6 +24,7 @@ describe('API documentation', () => {
       '/api/v1/auth/register',
       '/api/v1/bookings',
       '/api/v1/bookings/{id}',
+      '/api/v1/bookings/{id}/payment/verify',
       '/api/v1/events',
       '/api/v1/events/{id}',
       '/api/v1/holds/{id}',
@@ -36,6 +37,7 @@ describe('API documentation', () => {
       '/api/v1/shows/{id}/holds',
       '/api/v1/shows/{id}/seats',
       '/api/v1/system/metadata/{key}',
+      '/api/v1/webhooks/razorpay',
     ]);
     expect(Object.keys(doc.components.schemas)).toEqual(
       expect.arrayContaining([

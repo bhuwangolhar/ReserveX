@@ -1,4 +1,4 @@
-import type { Booking } from '@reservex/shared';
+import type { Booking, VerifyPaymentInput } from '@reservex/shared';
 import type { Logger } from 'pino';
 import { NotFoundError } from '../../common/errors/app-error';
 import { toLogSafeError } from '../../common/errors/log-safe-error';
@@ -8,8 +8,9 @@ import { withTimeout } from '../../common/with-timeout';
 import type { Database } from '../../db/client';
 import { lockOwnedHold, releaseLockedHold } from '../holds';
 import { createSeatHoldingRepository } from '../inventory';
-import { holdNotActive, paymentProviderError } from './bookings.errors';
+import { holdNotActive, invalidSignature, paymentProviderError } from './bookings.errors';
 import { createBookingsRepository } from './bookings.repository';
+import type { PaymentsService } from './payments.service';
 
 const GATEWAY_TIMEOUT_MS = 10_000;
 
@@ -18,11 +19,13 @@ export function createBookingsService({
   gateway,
   logger,
   onSeatsChanged,
+  payments,
 }: {
   db: Database;
   gateway: PaymentGateway;
   logger: Logger;
   onSeatsChanged: (showId: string) => Promise<void>;
+  payments: PaymentsService;
 }) {
   const unitOfWork = createUnitOfWork(db);
   const bookings = createBookingsRepository(db);
@@ -79,6 +82,27 @@ export function createBookingsService({
 
   return {
     get: read,
+
+    /** The browser's report after checkout (B6.5). The signature is the proof, not the ids. */
+    async verifyPayment(userId: string, bookingId: string, input: VerifyPaymentInput) {
+      await read(userId, bookingId);
+      const order = await bookings.findOwnOrder(userId, bookingId, input.razorpay_order_id);
+      const isGenuine =
+        order &&
+        gateway.verifyPaymentSignature({
+          // The order id from our database, as Razorpay requires.
+          providerOrderId: order.providerOrderId,
+          providerPaymentId: input.razorpay_payment_id,
+          signature: input.razorpay_signature,
+        });
+      if (!order || !isGenuine) throw invalidSignature();
+
+      await payments.finalize({
+        providerOrderId: order.providerOrderId,
+        providerPaymentId: input.razorpay_payment_id,
+      });
+      return read(userId, bookingId);
+    },
 
     /** `created` is false when this hold already had its booking. */
     async create(userId: string, holdId: string) {

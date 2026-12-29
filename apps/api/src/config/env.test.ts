@@ -92,8 +92,19 @@ describe('parseEnv', () => {
     expect(parse({ EMAIL_PROVIDER: 'smtp', SMTP_HOST: 'localhost' }).SMTP_HOST).toBe('localhost');
   });
 
-  it('rejects a payment provider that does not exist yet', () => {
-    expect(() => parse({ PAYMENT_PROVIDER: 'razorpay' })).toThrow(/PAYMENT_PROVIDER/);
+  it('requires all three Razorpay values, and only test-mode keys', () => {
+    const razorpay = {
+      PAYMENT_PROVIDER: 'razorpay',
+      RAZORPAY_KEY_ID: 'rzp_test_abc',
+      RAZORPAY_KEY_SECRET: 'key-secret',
+      RAZORPAY_WEBHOOK_SECRET: 'webhook-secret-16',
+    };
+    expect(parse(razorpay).PAYMENT_PROVIDER).toBe('razorpay');
+    expect(() => parse({ PAYMENT_PROVIDER: 'razorpay' })).toThrow(
+      /RAZORPAY_KEY_ID[\s\S]*RAZORPAY_KEY_SECRET[\s\S]*RAZORPAY_WEBHOOK_SECRET/,
+    );
+    expect(() => parse({ ...razorpay, RAZORPAY_KEY_ID: 'rzp_live_abc' })).toThrow(/test-mode/);
+    expect(() => parse({ PAYMENT_PROVIDER: 'stripe' })).toThrow(/PAYMENT_PROVIDER/);
   });
 
   it('requires a long seed admin password, without echoing it', () => {

@@ -4,6 +4,7 @@ import {
   createBookingSchema,
   errorResponseSchema,
   idParamsSchema,
+  verifyPaymentSchema,
 } from '@reservex/shared';
 import { z } from 'zod';
 import { jsonContent } from '../../common/openapi/json-content';
@@ -45,5 +46,18 @@ export function registerBookingPaths(registry: OpenAPIRegistry): void {
     summary: 'Your booking',
     request: { params: idParamsSchema },
     responses: { 200: booking('OK'), ...failures },
+  });
+  registry.registerPath({
+    ...common,
+    method: 'post',
+    path: '/api/v1/bookings/{id}/payment/verify',
+    summary: 'Confirm a payment with the values from checkout',
+    request: { params: idParamsSchema, body: jsonContent(verifyPaymentSchema) },
+    responses: {
+      200: booking('The booking afterwards: confirmed, or failed and being refunded'),
+      400: error('INVALID_SIGNATURE or invalid request'),
+      ...failures,
+      429: error('Too many requests'),
+    },
   });
 }
