@@ -345,3 +345,58 @@ describe('a double payment', () => {
     });
   });
 });
+
+describe('a refund result that arrives while its payment is being reported again', () => {
+  /** Waits until a request is queued behind a row lock. */
+  async function someoneIsWaiting() {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const { rows } = await database.pool.query(
+        `select 1 from pg_stat_activity
+         where datname = current_database() and wait_event_type = 'Lock'`,
+      );
+      if (rows.length > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error('Nothing waited for the lock');
+  }
+
+  it('waits for the booking instead of deadlocking', async () => {
+    const booking = await booked();
+    await holdEndedAgo(20);
+    await verify(booking, 'pay_1').expect(200);
+    const body = Buffer.from(
+      JSON.stringify({
+        event: 'refund.processed',
+        payload: { refund: { entity: { id: 'rfnd_1', payment_id: 'pay_1' } } },
+      }),
+    );
+
+    // Stands in for finalizing: the booking is locked first, its payment second.
+    const finalizing = await database.pool.connect();
+    try {
+      await finalizing.query('begin');
+      await finalizing.query('select 1 from bookings where id = $1 for update', [booking.id]);
+      const delivery = request(app)
+        .post('/api/v1/webhooks/razorpay')
+        .set('Content-Type', 'application/json')
+        .set('X-Razorpay-Signature', gateway.signWebhook(body))
+        .set('X-Razorpay-Event-Id', 'evt_refund_1')
+        .send(body.toString())
+        .then((res) => res.status);
+      await someoneIsWaiting();
+
+      await finalizing.query('select 1 from payments where booking_id = $1 for update', [
+        booking.id,
+      ]);
+      await finalizing.query('commit');
+      await expect(delivery).resolves.toBe(200);
+    } finally {
+      await finalizing.query('rollback');
+      finalizing.release();
+    }
+    await expect(state()).resolves.toMatchObject({
+      bookings: ['refunded'],
+      payments: ['refunded'],
+    });
+  });
+});

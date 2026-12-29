@@ -117,6 +117,15 @@ Sliding-window limits, counted in Redis, and in the API process while Redis is a
 login are limited per IP address; holds, bookings, payments and check-in per signed-in user. A user
 can have three unpaid holds at once. None of this protects a seat: PostgreSQL does that.
 
+## Concurrency proof
+
+`npm run stress` sends random, deliberately badly timed requests from many users at once (double
+clicks, racing payment reports, late and repeated webhooks, double scans, an event cancelled midway)
+against a throwaway database. While it runs, `apps/api/src/stress/invariants.ts` checks in SQL that
+no seat is sold twice, every confirmed booking has its seats and tickets, and every captured rupee
+either bought seats or has a refund. CI does a small run. `npm run check:invariants` runs the same
+checks on the database in `DATABASE_URL`.
+
 ## Measured results
 
 None yet. Load-test numbers will be added after they have been run.

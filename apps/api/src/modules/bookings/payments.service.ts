@@ -133,6 +133,7 @@ export function createPaymentsService({
     const result = await gateway.refund(due);
     await unitOfWork(async (tx) => {
       const repository = createPaymentsRepository(tx);
+      await repository.lockBookingOfPayment(due.providerPaymentId);
       await repository.saveProviderRefundId(refundId, result.providerRefundId);
       if (result.status !== 'pending') {
         await repository.settleRefund(
