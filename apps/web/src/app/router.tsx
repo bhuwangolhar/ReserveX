@@ -9,6 +9,7 @@ import { CheckoutPage } from '@/features/checkout/pages/CheckoutPage';
 import { EventDetailPage } from '@/features/catalog/pages/EventDetailPage';
 import { EventListPage } from '@/features/catalog/pages/EventListPage';
 import { SeatMapPage } from '@/features/seats/pages/SeatMapPage';
+import { CheckInPage } from '@/features/organizer/pages/CheckInPage';
 import { DashboardPage } from '@/features/organizer/pages/DashboardPage';
 import { ManageEventPage } from '@/features/organizer/pages/ManageEventPage';
 import { NewEventPage } from '@/features/organizer/pages/NewEventPage';
@@ -48,6 +49,7 @@ export const routes: RouteObject[] = [
               { path: 'organizer/events/:id', element: <ManageEventPage /> },
               { path: 'organizer/events/:id/shows/new', element: <NewShowPage /> },
               { path: 'organizer/shows/:id/sales', element: <SalesPage /> },
+              { path: 'organizer/shows/:id/check-in', element: <CheckInPage /> },
             ],
           },
         ],

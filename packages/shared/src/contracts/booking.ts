@@ -119,3 +119,26 @@ export const eventCancellationSchema = z
 
 export type AdminRefund = z.infer<typeof adminRefundSchema>;
 export type EventCancellation = z.infer<typeof eventCancellationSchema>;
+
+// ---- Check-in ----
+
+export const checkInSchema = z
+  .strictObject({
+    showId: z.uuid().toLowerCase(),
+    /** What the QR code holds, or the same text typed by hand. */
+    qrToken: z.string().trim().min(1).max(200),
+  })
+  .meta({ id: 'CheckInRequest' });
+
+export const checkInResultSchema = z
+  .object({
+    ticketId: z.uuid(),
+    sectionName: z.string(),
+    rowLabel: z.string(),
+    seatNumber: z.int(),
+    checkedInAt: z.iso.datetime(),
+  })
+  .meta({ id: 'CheckInResult' });
+
+export type CheckInInput = z.infer<typeof checkInSchema>;
+export type CheckInResult = z.infer<typeof checkInResultSchema>;

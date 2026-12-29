@@ -89,9 +89,14 @@ export function ManageEventPage() {
                   {venueName(show.venueId)} · {show.seatCount} seats · from{' '}
                   {formatPaise(Math.min(...show.prices.map((price) => price.pricePaise)))}
                 </p>
-                <Link to={`/organizer/shows/${show.id}/sales`} className={action}>
-                  Sales
-                </Link>
+                <div className="flex gap-6">
+                  <Link to={`/organizer/shows/${show.id}/sales`} className={action}>
+                    Sales
+                  </Link>
+                  <Link to={`/organizer/shows/${show.id}/check-in`} className={action}>
+                    Check in
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>

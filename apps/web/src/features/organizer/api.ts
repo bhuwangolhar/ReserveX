@@ -1,10 +1,12 @@
 import {
+  checkInResultSchema,
   createdEventSchema,
   createdShowSchema,
   organizerEventListSchema,
   organizerEventSchema,
   showSalesSchema,
   venueListSchema,
+  type CheckInInput,
   type CreateEventInput,
   type CreateShowInput,
 } from '@reservex/shared';
@@ -54,5 +56,13 @@ export function createShow(eventId: string, input: CreateShowInput) {
     method: 'POST',
     body: input,
     schema: createdShowSchema,
+  });
+}
+
+export function checkInTicket(input: CheckInInput) {
+  return api.request('/v1/tickets/check-in', {
+    method: 'POST',
+    body: input,
+    schema: checkInResultSchema,
   });
 }

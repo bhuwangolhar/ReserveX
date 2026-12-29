@@ -105,7 +105,7 @@ export function createApp({
       '/api/v1',
       createBookingsModule({ db, env, guards, logger, gateway, payments, onSeatsChanged }),
     );
-    app.use('/api/v1', createTicketsModule(db, guards));
+    app.use('/api/v1', createTicketsModule(db, guards, qrSecret));
     app.use('/api/v1', createSalesModule(db, guards));
     app.use(
       '/api/v1',
