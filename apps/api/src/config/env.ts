@@ -66,9 +66,11 @@ export const envSchema = z
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
     // How long chosen seats stay reserved before payment.
     HOLD_TTL_SECONDS: z.coerce.number().int().min(5).max(1800).default(600),
-    // Hold and release requests per client IP in 15 minutes.
+    // Unpaid holds one user may have at once, across all shows.
+    MAX_ACTIVE_HOLDS_PER_USER: z.coerce.number().int().min(1).max(20).default(3),
+    // Per user in any 15 minutes: hold and release requests, and separately booking and payment.
     HOLD_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
-    // Register and login attempts per client IP in 15 minutes.
+    // Register and login attempts per client IP in any 15 minutes.
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
     // Only the seed script needs it.
     SEED_ADMIN_PASSWORD: optional(z.string().min(12)),

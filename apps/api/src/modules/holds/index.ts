@@ -1,8 +1,8 @@
 import type { Router } from 'express';
 import { createIdempotency } from '../../common/idempotency/idempotency';
 import type { Logger } from 'pino';
-import { createRateLimiter } from '../../common/middleware/rate-limit';
 import type { JobQueue } from '../../common/queue/job-queue';
+import type { RateLimiterFactory } from '../../common/rate-limit/rate-limit';
 import type { Transaction } from '../../common/unit-of-work';
 import type { Env } from '../../config/env';
 import type { Database } from '../../db/client';
@@ -23,7 +23,8 @@ export { registerHoldPaths } from './holds.openapi';
 
 interface HoldsModuleDependencies {
   db: Database;
-  env: Pick<Env, 'HOLD_TTL_SECONDS' | 'HOLD_RATE_LIMIT_MAX'>;
+  env: Pick<Env, 'HOLD_TTL_SECONDS' | 'HOLD_RATE_LIMIT_MAX' | 'MAX_ACTIVE_HOLDS_PER_USER'>;
+  limiter: RateLimiterFactory;
   guards: AuthGuards;
   logger: Logger;
   /** Without a queue no expiry job is scheduled; lazy expiry still applies. */
@@ -40,12 +41,14 @@ export function createHoldsModule({
   guards,
   logger,
   jobs,
+  limiter,
   onSeatsChanged,
   onRelease,
 }: HoldsModuleDependencies): Router {
   const service = createHoldsService({
     db,
     ttlSeconds: env.HOLD_TTL_SECONDS,
+    maxActivePerUser: env.MAX_ACTIVE_HOLDS_PER_USER,
     onSeatsChanged,
     onRelease,
     onHeld: (hold) => {
@@ -53,7 +56,7 @@ export function createHoldsModule({
     },
   });
   return createHoldsRouter(createHoldsController(service), {
-    writeLimiter: createRateLimiter(env.HOLD_RATE_LIMIT_MAX),
+    writeLimiter: limiter('holds', env.HOLD_RATE_LIMIT_MAX, (req) => authUser(req).userId),
     customer: [guards.requireAuth, guards.requireRole('customer')],
     idempotent: createIdempotency(db, (req) => authUser(req).userId),
   });

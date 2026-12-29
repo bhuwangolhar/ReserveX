@@ -4,7 +4,7 @@ import { createUnitOfWork, type DbExecutor, type Transaction } from '../../commo
 import type { Database } from '../../db/client';
 import { createSeatHoldingRepository } from '../inventory';
 import { findSaleState } from '../shows';
-import { holdAlreadyActive, salesNotOpen, seatsUnavailable } from './holds.errors';
+import { holdAlreadyActive, salesNotOpen, seatsUnavailable, tooManyHolds } from './holds.errors';
 import { createHoldsRepository, type HoldRow } from './holds.repository';
 
 /** Under a rush, wait this long for a pooled connection rather than Prisma's 2 s. */
@@ -60,12 +60,15 @@ export function convertHold(tx: Transaction, holdId: string): Promise<void> {
 export function createHoldsService({
   db,
   ttlSeconds,
+  maxActivePerUser,
   onSeatsChanged,
   onHeld,
   onRelease,
 }: {
   db: Database;
   ttlSeconds: number;
+  /** Across all shows. */
+  maxActivePerUser: number;
   onSeatsChanged: (showId: string) => Promise<void>;
   /** Called once a new hold is committed. */
   onHeld: (hold: Hold) => void;
@@ -83,10 +86,15 @@ export function createHoldsService({
         if (!sale.isOpen) throw salesNotOpen(sale.salesOpenAt);
 
         const holds = createHoldsRepository(tx);
+        await holds.lockUser(userId);
         await holds.expireStale(userId, showId);
         // Before the seats: show_seats.hold_id refers to it, and it settles "one per user".
         const row = await holds.insertActive(userId, showId, ttlSeconds);
         if (!row) throw holdAlreadyActive(await holds.findActiveId(userId, showId));
+        // Counts the new row, and throwing rolls it back.
+        if ((await holds.countActive(userId)) > maxActivePerUser) {
+          throw tooManyHolds(maxActivePerUser);
+        }
 
         const seats = createSeatHoldingRepository(tx);
         const claimed = new Set(await seats.claim(showId, seatIds, row.id, ttlSeconds));

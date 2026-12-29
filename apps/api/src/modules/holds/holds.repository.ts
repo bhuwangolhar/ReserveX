@@ -12,6 +12,22 @@ export interface HoldRow {
 /** seat_holds. All times come from the database clock. */
 export function createHoldsRepository(db: DbExecutor) {
   return {
+    /**
+     * Until commit, other hold requests of this user wait here. Without it, parallel requests for
+     * different shows would each count the others' uncommitted holds as absent and all pass.
+     */
+    async lockUser(userId: string): Promise<void> {
+      await db.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`;
+    },
+
+    /** Live holds across all shows. */
+    async countActive(userId: string): Promise<number> {
+      const [row] = await db.$queryRaw<{ count: number }[]>`
+        select count(*)::int as count from seat_holds
+        where user_id = ${userId}::uuid and status = 'active' and expires_at >= now()`;
+      return row?.count ?? 0;
+    },
+
     /** Marks a hold that ran out, so it no longer blocks a new one. */
     async expireStale(userId: string, showId: string): Promise<void> {
       await db.$executeRaw`

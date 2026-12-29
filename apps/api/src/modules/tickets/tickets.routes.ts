@@ -1,6 +1,6 @@
 import { checkInSchema, idParamsSchema } from '@reservex/shared';
 import { Router } from 'express';
-import { createRateLimiter } from '../../common/middleware/rate-limit';
+import type { RateLimiterFactory } from '../../common/rate-limit/rate-limit';
 import { validate } from '../../common/middleware/validate';
 import type { Database } from '../../db/client';
 import { authUser, type AuthGuards } from '../auth';
@@ -8,10 +8,15 @@ import { createTicketsService } from './tickets.service';
 
 const idRequest = validate({ params: idParamsSchema });
 const checkInRequest = validate({ body: checkInSchema });
-/** A busy door scans several tickets a minute from one address. */
+/** A busy door scans several tickets a minute. */
 const CHECK_INS_PER_WINDOW = 1_000;
 
-export function createTicketsRouter(db: Database, guards: AuthGuards, qrSecret: string): Router {
+export function createTicketsRouter(
+  db: Database,
+  guards: AuthGuards,
+  qrSecret: string,
+  limiter: RateLimiterFactory,
+): Router {
   const service = createTicketsService(db, qrSecret);
   const router = Router();
   router.get(
@@ -27,9 +32,9 @@ export function createTicketsRouter(db: Database, guards: AuthGuards, qrSecret: 
   );
   router.post(
     '/tickets/check-in',
-    createRateLimiter(CHECK_INS_PER_WINDOW),
     guards.requireAuth,
     guards.requireRole('organizer'),
+    limiter('check-in', CHECK_INS_PER_WINDOW, (req) => authUser(req).userId),
     checkInRequest,
     async (req, res) => {
       res.json(await service.checkIn(authUser(req).userId, checkInRequest.data(req).body));
