@@ -12,6 +12,8 @@ export const webhookBodySchema = z.object({
           id,
           order_id: id.nullish(),
           amount: z.number().int(),
+          /** Unix seconds. */
+          created_at: z.number().int().positive().nullish(),
           error_code: z.string().nullish(),
           error_reason: z.string().nullish(),
         }),

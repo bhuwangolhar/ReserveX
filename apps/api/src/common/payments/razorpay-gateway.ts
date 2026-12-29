@@ -27,6 +27,7 @@ const orderPaymentsResponse = z.object({
       id: z.string().min(1),
       amount: z.number().int(),
       status: z.enum(['created', 'authorized', 'captured', 'failed', 'refunded']),
+      created_at: z.number().int().positive().optional(),
     }),
   ),
 });
@@ -95,6 +96,7 @@ export function createRazorpayGateway({
         providerPaymentId: item.id,
         amountPaise: item.amount,
         status: item.status,
+        ...(item.created_at && { paidAt: new Date(item.created_at * 1000) }),
       }));
     },
 

@@ -21,6 +21,8 @@ export interface PaymentEvidence {
   providerPaymentId: string;
   /** What the provider says was paid. The client callback does not tell us. */
   amountPaise?: number | undefined;
+  /** When the provider says the payment was made. Webhooks and reconciliation know it. */
+  paidAt?: Date | undefined;
 }
 
 export interface PaymentsDependencies {
@@ -51,7 +53,8 @@ export function createPaymentsService({
 
   /**
    * finalizeBooking (B6.3). The callback, the webhook and the reconcile job all end up here, in any
-   * order and any number of times; one payment is applied once (I3).
+   * order and any number of times; one payment is applied once (I3). Money that cannot buy the
+   * seats is refunded (ADR-002).
    */
   async function finalize(evidence: PaymentEvidence): Promise<void> {
     const order = await payments.findOrder(evidence.providerOrderId);
@@ -71,23 +74,32 @@ export function createPaymentsService({
       // Hold before booking.
       await lockOwnedHold(tx, order.userId, holdId);
       const repository = createPaymentsRepository(tx);
-      const { booking, payment } = await repository.lock(order);
+      const { booking, payment } = await repository.lock(order, evidence.paidAt);
+      const refund = async (reason: string, paymentId = order.paymentId) => ({
+        refundId: await repository.insertRefund(paymentId, order.amountPaise, reason),
+      });
 
       if (payment.status === 'captured' || payment.status === 'refunded') {
-        if (payment.providerPaymentId !== evidence.providerPaymentId) {
-          logger.error({ bookingId }, 'A second payment arrived for a paid order');
-        }
-        return {};
+        if (payment.providerPaymentId === evidence.providerPaymentId) return {};
+        const duplicateId = await repository.insertDuplicate(
+          order.paymentId,
+          evidence.providerPaymentId,
+          order.amountPaise,
+        );
+        if (!duplicateId) return {};
+        logger.warn({ bookingId }, 'A second payment arrived for a paid order; refunding it');
+        return refund('duplicate_payment', duplicateId);
       }
       await repository.capture(order.paymentId, evidence.providerPaymentId);
 
-      const refund = async (reason: string) => ({
-        refundId: await repository.insertRefund(order.paymentId, order.amountPaise, reason),
-      });
       if (booking.status === 'cancelled') return refund('booking_cancelled');
       if (isShowCancelled) {
         await repository.setBookingStatus(bookingId, 'failed');
         return refund('event_cancelled');
+      }
+      if (booking.isTooLate) {
+        await repository.setBookingStatus(bookingId, 'failed');
+        return refund('paid_too_late');
       }
 
       const seatIds = await repository.seatIds(bookingId);
@@ -167,19 +179,20 @@ export function createPaymentsService({
       if (outcome) await afterCancel(outcome.refundIds, outcome.showIds);
     },
 
-    /** By an admin, at any time. Also sends a rejected refund again. */
+    /**
+     * By an admin, at any time. Rejected refunds are sent again first, so retrying the refund of an
+     * extra payment does not cancel a confirmed booking.
+     */
     async refundBooking(bookingId: string): Promise<AdminRefund> {
       const outcome = await unitOfWork<{ refundIds: string[]; showIds: string[] }>(async (tx) => {
         const repository = createPaymentsRepository(tx);
         const booking = await repository.lockForRefund(bookingId);
         if (!booking) throw new NotFoundError('Booking not found');
+        const retried = await repository.resetFailedRefunds(bookingId);
+        if (retried.length > 0) return { refundIds: retried, showIds: [] };
         if (booking.status === 'confirmed') {
           const { refundIds } = await cancelConfirmed(tx, [bookingId], 'admin_refund');
           return { refundIds, showIds: [booking.showId] };
-        }
-        if (booking.refund?.status === 'failed') {
-          await repository.resetFailedRefund(booking.refund.id);
-          return { refundIds: [booking.refund.id], showIds: [] };
         }
         if (booking.status !== 'cancelled' && booking.status !== 'refunded') {
           throw notCancellable('There is nothing to refund');
@@ -227,8 +240,11 @@ export function createPaymentsService({
       for (const providerOrderId of await payments.ordersToReconcile(gateway.provider, BATCH)) {
         try {
           const attempts = await gateway.fetchOrderPayments(providerOrderId);
-          const paid = attempts.find((attempt) => attempt.status === 'captured');
-          if (paid) await finalize({ providerOrderId, ...paid });
+          // Oldest first: the first payment buys the seats, any other one is refunded.
+          const captured = attempts
+            .filter((attempt) => attempt.status === 'captured')
+            .sort((a, b) => (a.paidAt?.getTime() ?? 0) - (b.paidAt?.getTime() ?? 0));
+          for (const paid of captured) await finalize({ providerOrderId, ...paid });
         } catch (err) {
           logger.warn({ err: toLogSafeError(err) }, 'Could not reconcile an order');
         }

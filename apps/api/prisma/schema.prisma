@@ -292,11 +292,14 @@ model Payment {
   id                String   @id(map: "pk_payments") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
   bookingId         String   @map("booking_id") @db.Uuid
   provider          String   @map("provider")
-  providerOrderId   String   @unique(map: "uq_payments_provider_order_id") @map("provider_order_id")
+  /// Unique among first payments: partial index uq_payments_provider_order_id (in SQL).
+  providerOrderId   String   @map("provider_order_id")
   providerPaymentId String?  @unique(map: "uq_payments_provider_payment_id") @map("provider_payment_id")
   amountPaise       Int      @map("amount_paise")
   status            String   @default("created") @map("status")
   failureReason     String?  @map("failure_reason")
+  /// A second capture on an order that was already paid. Only ever refunded.
+  isDuplicate       Boolean  @default(false) @map("is_duplicate")
   createdAt         DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
 

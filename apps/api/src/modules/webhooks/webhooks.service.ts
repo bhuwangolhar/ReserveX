@@ -45,6 +45,7 @@ export function createWebhooksService({
           providerOrderId: payment.order_id,
           providerPaymentId: payment.id,
           amountPaise: payment.amount,
+          paidAt: payment.created_at ? new Date(payment.created_at * 1000) : undefined,
         });
       case 'payment.failed':
         if (!payment?.order_id) return;
