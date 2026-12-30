@@ -131,6 +131,18 @@ describe('POST /shows/:id/holds', () => {
     await expect(counts()).resolves.toEqual({ held: 1, active: 1 });
   });
 
+  it('tells a buyer asking again for their own seats about their hold', async () => {
+    const token = await signedIn('asha');
+    const first = await held(token, [seatIds[0]!]);
+
+    const res = await hold(token, [seatIds[0]!]).expect(409);
+
+    expect(errorOf(res.body)).toMatchObject({
+      code: 'HOLD_ALREADY_ACTIVE',
+      details: { holdId: first.id },
+    });
+  });
+
   it('can claim seats whose hold ran out', async () => {
     const first = await held(await signedIn('asha'), [seatIds[0]!]);
     await expire(first.id);

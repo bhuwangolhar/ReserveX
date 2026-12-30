@@ -57,6 +57,14 @@ export interface SeatRow {
   taken: boolean;
 }
 
+interface PriceRow {
+  show_id: string;
+  price_paise: number;
+  section_id: string;
+  name: string;
+  position: number;
+}
+
 export interface OrganizerEventRow {
   id: string;
   title: string;
@@ -178,16 +186,19 @@ export function createCatalogRepository(db: DbExecutor) {
         order by se.y, se.x`;
     },
 
-    listShowPrices(showIds: string[]) {
-      return db.priceTier.findMany({
-        where: { showId: { in: showIds } },
-        orderBy: { section: { position: 'asc' } },
-        select: {
-          showId: true,
-          pricePaise: true,
-          section: { select: { id: true, name: true, position: true } },
-        },
-      });
+    /** One join. Through the ORM's relation this took two round trips. */
+    async listShowPrices(showIds: string[]) {
+      const rows = await db.$queryRaw<PriceRow[]>`
+        select pt.show_id, pt.price_paise, sc.id as section_id, sc.name, sc.position
+        from price_tiers pt
+        join sections sc on sc.id = pt.section_id
+        where pt.show_id = any(${showIds}::uuid[])
+        order by sc.position`;
+      return rows.map((row) => ({
+        showId: row.show_id,
+        pricePaise: row.price_paise,
+        section: { id: row.section_id, name: row.name, position: row.position },
+      }));
     },
 
     listOrganizerEvents(organizerId: string, after: Cursor | undefined, limit: number) {

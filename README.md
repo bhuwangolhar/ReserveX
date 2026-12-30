@@ -132,10 +132,19 @@ checks on the database in `DATABASE_URL`.
 empty stack, runs browsing, a contested show and the full booking flow, checks the invariants after
 each, and writes the figures, the bottlenecks they point at, `pg_stat_statements` and query plans to
 `docs/load-tests/baseline.md`. The Docker memory limits apply; k6 runs on the host.
+`--label` names the report, `--pool` sets the connections per process, and `npm run load:compare`
+builds the table under Measured results. What was optimised, and what was left alone, is in
+[docs/performance.md](docs/performance.md).
 
 ## Measured results
 
-None yet. Load-test numbers will be added after they have been run.
+<!-- prettier-ignore-start -->
+<!-- load-results -->
+
+None yet. `npm run load:compare` writes them here from the reports in `docs/load-tests`.
+
+<!-- /load-results -->
+<!-- prettier-ignore-end -->
 
 ## Known limitations
 
