@@ -108,6 +108,9 @@ describe('parseEnv', () => {
       /RAZORPAY_KEY_ID[\s\S]*RAZORPAY_KEY_SECRET[\s\S]*RAZORPAY_WEBHOOK_SECRET/,
     );
     expect(() => parse({ ...razorpay, RAZORPAY_KEY_ID: 'rzp_live_abc' })).toThrow(/test-mode/);
+    expect(() => parse({ ...razorpay, RAZORPAY_KEY_SECRET: 'webhook-secret-16' })).toThrow(
+      /must differ/,
+    );
     expect(() => parse({ PAYMENT_PROVIDER: 'stripe' })).toThrow(/PAYMENT_PROVIDER/);
   });
 

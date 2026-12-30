@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
+import { serializeError } from '../errors/serialize-error';
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 const HEALTH_PATH = '/api/health';
@@ -37,6 +38,7 @@ export function createHttpLogger(logger: Logger) {
     },
     serializers: {
       req: serializeRequest,
+      err: serializeError,
       res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
     },
     autoLogging: { ignore: (req) => req.url?.split('?')[0] === HEALTH_PATH },

@@ -5,6 +5,8 @@ const id = z.string().min(1).max(100);
 /** Only what we act on. Razorpay sends much more, including contact details. */
 export const webhookBodySchema = z.object({
   event: z.string().min(1).max(100),
+  /** When the event happened, in Unix seconds. Covered by the signature, unlike the headers. */
+  created_at: z.number().int().positive().nullish(),
   payload: z.object({
     payment: z
       .object({

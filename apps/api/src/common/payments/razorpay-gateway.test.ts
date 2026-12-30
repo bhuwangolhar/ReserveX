@@ -83,4 +83,22 @@ describe('razorpay gateway', () => {
     expect(gateway.verifyWebhookSignature(body, sign('key-secret', body.toString()))).toBe(false);
     expect(gateway.verifyWebhookSignature(body, 'short')).toBe(false);
   });
+
+  it('accepts the previous webhook secret only while it is configured', () => {
+    const body = Buffer.from('{"event":"x"}');
+    const rotating = createRazorpayGateway({
+      keyId: 'rzp_test_key',
+      keySecret: 'key-secret',
+      webhookSecret: 'new-secret',
+      previousWebhookSecret: 'old-secret',
+    });
+
+    for (const secret of ['new-secret', 'old-secret']) {
+      expect(rotating.verifyWebhookSignature(body, sign(secret, body.toString()))).toBe(true);
+    }
+    expect(rotating.verifyWebhookSignature(body, sign('other', body.toString()))).toBe(false);
+    expect(
+      setup({}).gateway.verifyWebhookSignature(body, sign('old-secret', body.toString())),
+    ).toBe(false);
+  });
 });

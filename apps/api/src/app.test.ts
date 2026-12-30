@@ -63,6 +63,9 @@ describe('security headers', () => {
     const res = await request(buildApp()).get('/api/health');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['strict-transport-security']).toContain('max-age=');
+    expect(res.headers['content-security-policy']).toContain("default-src 'self'");
+    expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
   });
 });
 
@@ -83,6 +86,17 @@ describe('CORS allow-list', () => {
       .set('Origin', 'https://evil.example.com');
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it.each(['null', 'https://app.example.com.evil.example', 'http://app.example.com'])(
+    'gives the origin %s no access, preflight included',
+    async (origin) => {
+      const res = await request(buildApp(env))
+        .options('/api/v1/bookings')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'POST');
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    },
+  );
 
   it('answers a preflight for a listed origin', async () => {
     const res = await request(buildApp(env))

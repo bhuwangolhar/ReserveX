@@ -8,6 +8,8 @@ export interface RazorpayOptions {
   keyId: string;
   keySecret: string;
   webhookSecret: string;
+  /** The one being replaced: Razorpay signs retries of older events with it. */
+  previousWebhookSecret?: string | undefined;
   /** Tests replace the network. */
   fetchFn?: typeof fetch;
 }
@@ -38,6 +40,7 @@ export function createRazorpayGateway({
   keyId,
   keySecret,
   webhookSecret,
+  previousWebhookSecret,
   fetchFn = fetch,
 }: RazorpayOptions): PaymentGateway {
   const authorization = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
@@ -103,6 +106,8 @@ export function createRazorpayGateway({
     verifyPaymentSignature: ({ providerOrderId, providerPaymentId, signature }) =>
       sameSignature(hmacHex(keySecret, `${providerOrderId}|${providerPaymentId}`), signature),
     verifyWebhookSignature: (rawBody, signature) =>
-      sameSignature(hmacHex(webhookSecret, rawBody), signature),
+      [webhookSecret, previousWebhookSecret].some(
+        (secret) => secret !== undefined && sameSignature(hmacHex(secret, rawBody), signature),
+      ),
   };
 }
