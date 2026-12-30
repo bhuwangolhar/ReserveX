@@ -38,6 +38,8 @@ export const envSchema = z
     DATABASE_URL: postgresUrl,
     DATABASE_DIRECT_URL: postgresUrl.optional(),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(5),
+    // When set, logs how long queries waited for a connection. Used by the load tests.
+    DB_POOL_STATS_INTERVAL_MS: z.coerce.number().int().min(100).optional(),
     RUN_MIGRATIONS_ON_BOOT: booleanFlag,
     // Without Redis, jobs run on in-process timers.
     REDIS_URL: optional(z.url({ protocol: /^rediss?$/, error: 'must be a redis:// URL' })),

@@ -10,6 +10,7 @@ import { createRedisReadiness } from './common/redis-readiness';
 import { createShutdownHandler } from './common/shutdown';
 import { loadEnvOrExit } from './config/load-env';
 import { createDb, createPool } from './db/client';
+import { reportPoolStats } from './db/pool-stats';
 import { createDatabaseReadinessCheck } from './db/readiness';
 import { runMigrations } from './db/run-migrations';
 import { createJobQueue, startJobProcessing } from './jobs';
@@ -28,6 +29,7 @@ if (env.RUN_MIGRATIONS_ON_BOOT) {
 }
 
 const pool = createPool({ connectionString: env.DATABASE_URL, max: env.DB_POOL_MAX, logger });
+if (env.DB_POOL_STATS_INTERVAL_MS) reportPoolStats(pool, logger, env.DB_POOL_STATS_INTERVAL_MS);
 const db = createDb(pool);
 function createCache() {
   if (!env.CACHE_ENABLED) return undefined;
