@@ -13,6 +13,7 @@ import { createJobHandlers } from '../../jobs';
 import { createTestDatabase } from '../../test/database';
 import { createShowFixture } from '../../test/fixtures';
 import { buildSilentLogger, buildTestEnv } from '../../test/helpers';
+import { waitForLockWaiters } from '../../test/locks';
 import { signAccessToken } from '../auth';
 import { HOLD_SWEEP_JOB } from '../holds';
 import { generateShowInventory } from '../inventory';
@@ -347,19 +348,6 @@ describe('a double payment', () => {
 });
 
 describe('a refund result that arrives while its payment is being reported again', () => {
-  /** Waits until a request is queued behind a row lock. */
-  async function someoneIsWaiting() {
-    for (let attempt = 0; attempt < 200; attempt += 1) {
-      const { rows } = await database.pool.query(
-        `select 1 from pg_stat_activity
-         where datname = current_database() and wait_event_type = 'Lock'`,
-      );
-      if (rows.length > 0) return;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error('Nothing waited for the lock');
-  }
-
   it('waits for the booking instead of deadlocking', async () => {
     const booking = await booked();
     await holdEndedAgo(20);
@@ -383,7 +371,7 @@ describe('a refund result that arrives while its payment is being reported again
         .set('X-Razorpay-Event-Id', 'evt_refund_1')
         .send(body.toString())
         .then((res) => res.status);
-      await someoneIsWaiting();
+      await waitForLockWaiters(database.pool);
 
       await finalizing.query('select 1 from payments where booking_id = $1 for update', [
         booking.id,

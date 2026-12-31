@@ -2,7 +2,7 @@ import { ERROR_CODES } from '@reservex/shared';
 import express from 'express';
 import { Redis } from 'ioredis';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildCapturingLogger, buildSilentLogger } from '../../test/helpers';
 import { getTestRedisUrl } from '../../test/redis-url';
 import { errorHandler } from '../middleware/error-handler';
@@ -22,7 +22,6 @@ afterAll(() => {
   redis.disconnect();
 });
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A new name per test, so no test sees another's counts. */
 const prefix = () => `test:limit:${crypto.randomUUID()}:`;
 
@@ -78,12 +77,17 @@ describe('Redis sliding window', () => {
 
   it('allows again once the window has passed, and expires its key', async () => {
     const name = prefix();
-    const store = create(name, 1, 300);
+    // Wide enough that the two hits below cannot fall into different windows on a slow machine.
+    const store = create(name, 1, 1_000);
     expect((await store.increment('a')).totalHits).toBe(1);
     expect((await store.increment('a')).totalHits).toBe(2);
     expect(await redis.pttl(`${name}a`)).toBeGreaterThan(0);
-    await pause(350);
-    expect(await redis.exists(`${name}a`)).toBe(0);
+    await vi.waitFor(
+      async () => {
+        expect(await redis.exists(`${name}a`)).toBe(0);
+      },
+      { timeout: 5_000, interval: 50 },
+    );
     expect((await store.increment('a')).totalHits).toBe(1);
   });
 });

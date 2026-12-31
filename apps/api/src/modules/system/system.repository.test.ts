@@ -42,7 +42,11 @@ describe('system repository', () => {
   });
 
   it('reads database timestamps back as the correct instant', async () => {
-    const before = Date.now();
+    // The database's clock, not this machine's: Docker Desktop's VM can drift from the host.
+    const now = async () =>
+      (await database.pool.query<{ ms: string }>('select extract(epoch from now()) * 1000 as ms'))
+        .rows[0]!.ms;
+    const before = Number(await now());
     const row = await repository.upsert('k', 'v');
     expect(Math.abs(row.createdAt.getTime() - before)).toBeLessThan(5_000);
 
