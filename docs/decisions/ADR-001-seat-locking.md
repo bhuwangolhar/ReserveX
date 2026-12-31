@@ -7,7 +7,8 @@ seats must get all or none, and Redis must not be needed for correctness.
 
 ## Decision
 
-One transaction in PostgreSQL (READ COMMITTED):
+One transaction in PostgreSQL (READ COMMITTED). Before it, one plain read turns away requests for
+seats that are already taken; it locks nothing and decides nothing.
 
 1. Insert the hold row. A partial unique index allows one active hold per user per show.
 2. Select the wanted `show_seats` rows that are free or expired, ordered by seat id,
@@ -35,4 +36,5 @@ Expiry is part of the condition (`held_until < now()`), so no job has to run fir
   buyer refreshes the map and tries again.
 - Every other writer of `show_seats` (repricing, release, booking) must also use conditional updates.
 
-No throughput comparison has been measured yet; Step 29 load-tests this path.
+The alternatives were not load-tested against this design. The hot-show scenario in
+[the load tests](../performance.md) exercises the chosen path.
