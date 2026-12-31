@@ -25,6 +25,7 @@
     "load": "npm run load -w @reservex/api --",
     "load:compare": "npm run load:compare -w @reservex/api",
     "test:e2e": "npm run build && playwright test -c e2e",
+    "screenshots": "node e2e/screenshots.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify": "npm run lint && npm run typecheck && npm run format:check",
