@@ -12,11 +12,13 @@ import {
 import { ApiError } from '@/lib/api-client';
 import { formatPaise, formatShowTime } from '@/lib/format';
 import { useSales } from '../hooks';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 export function SalesPage() {
   const { id = '' } = useParams();
   const sales = useSales(id);
   const data = sales.data;
+  usePageTitle(data ? `Sales: ${data.event.title}` : 'Sales');
   const isMissing = sales.error instanceof ApiError && [400, 404].includes(sales.error.status);
 
   return (

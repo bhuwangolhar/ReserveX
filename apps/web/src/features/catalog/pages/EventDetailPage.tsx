@@ -7,6 +7,7 @@ import { useIsWaking } from '@/lib/useIsWaking';
 import { Poster } from '../components/Poster';
 import { ShowList } from '../components/ShowList';
 import { useEvent } from '../hooks';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 // 400 is a malformed id in the address bar: for the visitor that is "not found" too.
 const isMissing = (error: unknown) =>
@@ -15,6 +16,7 @@ const isMissing = (error: unknown) =>
 export function EventDetailPage() {
   const { id = '' } = useParams();
   const event = useEvent(id);
+  usePageTitle(event.data?.title ?? 'Event');
   const isWaking = useIsWaking({ active: event.isFetching, failureCount: event.failureCount });
 
   return (

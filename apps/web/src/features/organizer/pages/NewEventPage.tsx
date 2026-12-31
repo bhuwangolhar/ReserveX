@@ -12,6 +12,7 @@ import { zodResolver } from '@/lib/zodResolver';
 import { createEvent } from '../api';
 import { controlClass, SelectField } from '../components/SelectField';
 import { useOwnerKey, useVenues } from '../hooks';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 const FIELDS = ['title', 'description', 'category', 'city', 'posterUrl'] as const;
 
@@ -94,6 +95,7 @@ function Form({ cities }: { cities: string[] }) {
 }
 
 export function NewEventPage() {
+  usePageTitle('New event');
   const venues = useVenues();
   // Only cities with a venue: elsewhere no show could be added.
   const cities = [...new Set(venues.data?.items.map((venue) => venue.city))].sort();
@@ -106,7 +108,9 @@ export function NewEventPage() {
       ) : venues.data ? (
         <Form cities={cities} />
       ) : (
-        <Skeleton className="h-64 w-full" />
+        <div role="status" aria-label="Loading venues">
+          <Skeleton className="h-64 w-full" />
+        </div>
       )}
     </section>
   );

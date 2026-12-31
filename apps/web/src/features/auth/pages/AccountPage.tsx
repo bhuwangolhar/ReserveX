@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import { useSession } from '../session';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 export function AccountPage() {
+  usePageTitle('Your account');
   const { user, signOut } = useSession();
   const navigate = useNavigate();
   const logout = useMutation({

@@ -6,8 +6,10 @@ import { formatPaise, formatShowTime } from '@/lib/format';
 import { CancelBooking } from '../components/CancelBooking';
 import { useMyBookings } from '../hooks';
 import { REFUND_LABELS, STATUS_LABELS } from '../status';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 export function MyBookingsPage() {
+  usePageTitle('My bookings');
   const bookings = useMyBookings();
   const items = bookings.data?.pages.flatMap((page) => page.items);
 

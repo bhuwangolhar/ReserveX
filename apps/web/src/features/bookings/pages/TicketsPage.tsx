@@ -6,11 +6,13 @@ import { formatShowTime } from '@/lib/format';
 import { QrCode } from '../components/QrCode';
 import { useTickets } from '../hooks';
 import { STATUS_LABELS } from '../status';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 export function TicketsPage() {
   const { id = '' } = useParams();
   const booking = useTickets(id);
   const data = booking.data;
+  usePageTitle(data ? `Tickets: ${data.show.eventTitle}` : 'Tickets');
   const isMissing = booking.error instanceof ApiError && [400, 404].includes(booking.error.status);
 
   return (

@@ -7,6 +7,7 @@ import { useSession } from '@/features/auth/session';
 import { ApiError } from '@/lib/api-client';
 import { formatPaise } from '@/lib/format';
 import { fetchBooking } from '../api';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 const FAST_POLLS = 30;
 export const FAST_POLL_MS = 2_000;
@@ -62,6 +63,7 @@ export function BookingStatusPage() {
   const booking = query.data;
   const isMissing = query.error instanceof ApiError && [400, 404].includes(query.error.status);
   const text = booking && describe(booking, hasPaid);
+  usePageTitle(text?.title ?? 'Booking');
   const canPay =
     booking?.status === 'pending_payment' &&
     !hasPaid &&
