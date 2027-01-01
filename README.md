@@ -4,6 +4,8 @@
 
 > Mobile-first event ticket booking: pick seats on a live map, hold them, pay in Razorpay test mode and get QR tickets. Built for correctness when many people want the same seat.
 
+**Built with** TypeScript, Express, React, PostgreSQL, Prisma, Redis and BullMQ.
+
 **Live demo:** <https://reservex.bhuvangolhar.space>
 
 | Demo account | Email                   | Password            |
@@ -38,8 +40,7 @@ To retake the pictures, run the app locally and then `npm run screenshots`.
 ## What this project demonstrates
 
 - **No double booking.** Seats are claimed in one transaction with `FOR UPDATE SKIP LOCKED`; a test sends 50 parallel requests for the same seats and expects one winner ([ADR-001](docs/decisions/ADR-001-seat-locking.md)).
-- **Safe retries.** Holds and bookings take an `Idempotency-Key`.
-- **Payments applied once.** The checkout callback, the signed webhook and a reconcile job all end in the same idempotent step.
+- **Safe retries.** Holds and bookings take an `Idempotency-Key`, and a payment is applied once whether the checkout callback, the webhook or a reconcile job reports it ([ADR-003](docs/decisions/ADR-003-idempotency.md)).
 - **Money always lands somewhere.** A payment that is too late, has lost its seats or is a second charge is refunded ([ADR-002](docs/decisions/ADR-002-late-payments.md)).
 - **Postgres is the source of truth.** An expired hold is free at once; Redis only carries jobs and caches.
 - **Tested end to end.** Integration tests use a real PostgreSQL, and a browser test buys a ticket.
@@ -127,17 +128,13 @@ CI fails if coverage of holds, bookings or payments drops below the floors in `a
 
 Integration tests use a database named `reservex_test`. The browser test uses your local database from `.env`, adds the demo data and one booking, and refuses to run against a hosted one.
 
-## API docs
-
-Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.
-
-## Abuse controls
+### Abuse controls
 
 Sliding-window limits, counted in Redis, and in the API process while Redis is away. Register and
 login are limited per IP address; holds, bookings, payments and check-in per signed-in user. A user
 can have three unpaid holds at once. None of this protects a seat: PostgreSQL does that.
 
-## Concurrency proof
+### Concurrency proof
 
 `npm run stress` sends random, deliberately badly timed requests from many users at once (double
 clicks, racing payment reports, late and repeated webhooks, double scans, an event cancelled midway)
@@ -146,7 +143,7 @@ no seat is sold twice, every confirmed booking has its seats and tickets, and ev
 either bought seats or has a refund. CI does a small run. `npm run check:invariants` runs the same
 checks on the database in `DATABASE_URL`.
 
-## Load tests
+### Load tests
 
 `npm run load` needs Docker and [k6](https://grafana.com/docs/k6/latest/). It starts a separate,
 empty stack, runs browsing, a contested show and the full booking flow, checks the invariants after
@@ -156,10 +153,14 @@ each, and writes the figures, the bottlenecks they point at, `pg_stat_statements
 builds the table under Measured results. What was optimised, and what was left alone, is in
 [docs/performance.md](docs/performance.md).
 
-## Security
+### Security
 
 Signed webhooks with a replay window, signed QR tickets, idempotency keys, server-side prices and
 logs without personal data. Each protection and its test: [docs/security.md](docs/security.md).
+
+## API docs
+
+Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.
 
 ## Measured results
 
