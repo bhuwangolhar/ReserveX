@@ -85,7 +85,7 @@ export function createBookingsRepository(db: DbExecutor) {
         join seat_holds h on h.id = b.hold_id
         left join lateral (
           select provider, provider_order_id, amount_paise from payments
-          where booking_id = b.id order by created_at desc limit 1
+          where booking_id = b.id and not is_duplicate order by created_at desc limit 1
         ) p on true
         where b.id = ${bookingId}::uuid and b.user_id = ${userId}::uuid`;
       if (!row) return undefined;
@@ -141,7 +141,8 @@ export function createBookingsRepository(db: DbExecutor) {
                 and not exists (select 1 from tickets t
                                 where t.booking_id = b.id and t.status = 'used')) as "canCancel",
                (select r.status from refunds r join payments p on p.id = r.payment_id
-                where p.booking_id = b.id order by r.created_at desc limit 1) as "refundStatus"
+                where p.booking_id = b.id and not p.is_duplicate
+                order by r.created_at desc limit 1) as "refundStatus"
         from bookings b
         join shows s on s.id = b.show_id
         join events e on e.id = s.event_id

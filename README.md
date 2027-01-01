@@ -28,6 +28,7 @@ The sign-in page also has a **Continue as demo customer** button. No real money 
 - **No double booking.** Seats are claimed in one transaction with `FOR UPDATE SKIP LOCKED`; a test sends 50 parallel requests for the same seats and expects one winner ([ADR-001](docs/decisions/ADR-001-seat-locking.md)).
 - **Safe retries.** Holds and bookings take an `Idempotency-Key`.
 - **Payments applied once.** The checkout callback, the signed webhook and a reconcile job all end in the same idempotent step.
+- **Money always lands somewhere.** A payment that is too late, has lost its seats or is a second charge is refunded ([ADR-002](docs/decisions/ADR-002-late-payments.md)).
 - **Postgres is the source of truth.** An expired hold is free at once; Redis only carries jobs and caches.
 - **Tested end to end.** Integration tests use a real PostgreSQL, and a browser test buys a ticket.
 
@@ -63,6 +64,7 @@ TypeScript (strict), Node.js 26, Express 5, Zod, PostgreSQL 18, Prisma 7 with ra
 ## Key decisions
 
 - [ADR-001: seat locking](docs/decisions/ADR-001-seat-locking.md)
+- [ADR-002: late, repeated and extra payments](docs/decisions/ADR-002-late-payments.md)
 - [Database conventions](docs/db-conventions.md) and [data model](docs/erd.md)
 - [Deployment on free tiers](docs/deploy.md)
 

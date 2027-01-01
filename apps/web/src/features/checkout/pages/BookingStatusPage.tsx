@@ -26,7 +26,7 @@ function describe(booking: Booking, hasPaid: boolean): { title: string; detail: 
       return booking.payment
         ? {
             title: 'Booking failed',
-            detail: 'The seats were taken before your payment arrived. It is being refunded.',
+            detail: 'We could not book the seats with this payment. It is being refunded.',
           }
         : { title: 'Booking failed', detail: 'The payment could not be started.' };
     case 'cancelled':

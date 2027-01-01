@@ -76,8 +76,16 @@ export function createFakePaymentGateway({
     signPayment,
     signWebhook,
     /** As if the customer had paid. */
-    capture: (providerOrderId: string, providerPaymentId: string, amountPaise: number) => {
-      payments.set(providerOrderId, [{ providerPaymentId, amountPaise, status: 'captured' }]);
+    capture: (
+      providerOrderId: string,
+      providerPaymentId: string,
+      amountPaise: number,
+      paidAt = new Date(),
+    ) => {
+      payments.set(providerOrderId, [
+        ...(payments.get(providerOrderId) ?? []),
+        { providerPaymentId, amountPaise, status: 'captured', paidAt },
+      ]);
     },
     failNextCall: () => {
       failNext = true;

@@ -24,20 +24,44 @@ export function createPaymentsRepository(db: DbExecutor) {
         select p.id as "paymentId", p.amount_paise as "amountPaise", b.id as "bookingId",
                b.user_id as "userId", b.show_id as "showId", b.hold_id as "holdId"
         from payments p join bookings b on b.id = p.booking_id
-        where p.provider_order_id = ${providerOrderId}`;
+        where p.provider_order_id = ${providerOrderId} and not p.is_duplicate`;
       return row;
     },
 
-    /** Locks the booking and its payment until commit: finalizing is one at a time (I3). */
-    async lock({ bookingId, paymentId }: OrderRow) {
-      const [booking] = await db.$queryRaw<{ status: BookingStatus }[]>`
-        select status from bookings where id = ${bookingId}::uuid for update`;
+    /**
+     * Locks the booking and its payment until commit: finalizing is one at a time (I3).
+     * Too late means paid after the grace time. Without a payment time, now counts.
+     */
+    async lock({ bookingId, paymentId }: OrderRow, paidAt?: Date) {
+      const [booking] = await db.$queryRaw<{ status: BookingStatus; isTooLate: boolean }[]>`
+        select status, coalesce(${paidAt ?? null}::timestamptz, now()) > grace_until as "isTooLate"
+        from bookings where id = ${bookingId}::uuid for update`;
       const [payment] = await db.$queryRaw<
         { status: PaymentStatus; providerPaymentId: string | null }[]
       >`
         select status, provider_payment_id as "providerPaymentId"
         from payments where id = ${paymentId}::uuid for update`;
       return { booking: booking!, payment: payment! };
+    },
+
+    /**
+     * A second capture on a paid order, kept as its own row so it can be refunded. Undefined if
+     * this provider payment is already recorded.
+     */
+    async insertDuplicate(
+      paymentId: string,
+      providerPaymentId: string,
+      amountPaise: number,
+    ): Promise<string | undefined> {
+      const [row] = await db.$queryRaw<{ id: string }[]>`
+        insert into payments (booking_id, provider, provider_order_id, provider_payment_id,
+                              amount_paise, status, is_duplicate)
+        select booking_id, provider, provider_order_id, ${providerPaymentId},
+               ${amountPaise}::int, 'captured', true
+        from payments where id = ${paymentId}::uuid
+        on conflict (provider_payment_id) do nothing
+        returning id`;
+      return row?.id;
     },
 
     async seatIds(bookingId: string): Promise<string[]> {
@@ -116,16 +140,19 @@ export function createPaymentsRepository(db: DbExecutor) {
     async findRefundOf(bookingId: string) {
       const [row] = await db.$queryRaw<{ id: string; status: RefundStatus }[]>`
         select r.id, r.status from refunds r join payments p on p.id = r.payment_id
-        where p.booking_id = ${bookingId}::uuid
+        where p.booking_id = ${bookingId}::uuid and not p.is_duplicate
         order by r.created_at desc limit 1`;
       return row;
     },
 
-    /** A refund the provider rejected goes back in the queue, as a new attempt. */
-    async resetFailedRefund(refundId: string): Promise<void> {
-      await db.$executeRaw`
-        update refunds set status = 'pending', provider_refund_id = null, updated_at = now()
-        where id = ${refundId}::uuid and status = 'failed'`;
+    /** Refunds the provider rejected go back in the queue, as new attempts. */
+    async resetFailedRefunds(bookingId: string): Promise<string[]> {
+      const rows = await db.$queryRaw<{ id: string }[]>`
+        update refunds r set status = 'pending', provider_refund_id = null, updated_at = now()
+        from payments p
+        where p.id = r.payment_id and p.booking_id = ${bookingId}::uuid and r.status = 'failed'
+        returning r.id`;
+      return rows.map((row) => row.id);
     },
 
     /** Pending bookings of cancelled shows: a payment that still arrives is refunded. */
@@ -202,7 +229,7 @@ export function createPaymentsRepository(db: DbExecutor) {
         where id = ${row.paymentId}::uuid`;
       await db.$executeRaw`
         update bookings b set status = 'refunded' from payments p
-        where p.id = ${row.paymentId}::uuid and b.id = p.booking_id
+        where p.id = ${row.paymentId}::uuid and b.id = p.booking_id and not p.is_duplicate
           and b.status in ('cancelled', 'failed')`;
     },
 

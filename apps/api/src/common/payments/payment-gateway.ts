@@ -27,6 +27,7 @@ export interface ProviderPayment {
   providerPaymentId: string;
   amountPaise: number;
   status: 'created' | 'authorized' | 'captured' | 'failed' | 'refunded';
+  paidAt?: Date;
 }
 
 export interface PaymentSignature {
