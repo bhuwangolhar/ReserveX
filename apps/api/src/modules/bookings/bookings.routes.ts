@@ -8,7 +8,13 @@ export function createBookingsRouter(
     writeLimiter,
     customer,
     idempotent,
-  }: { writeLimiter: RequestHandler; customer: RequestHandler[]; idempotent: RequestHandler },
+    canSimulate,
+  }: {
+    writeLimiter: RequestHandler;
+    customer: RequestHandler[];
+    idempotent: RequestHandler;
+    canSimulate: boolean;
+  },
 ): Router {
   const router = Router();
   router.post('/bookings', writeLimiter, ...customer, createRequest, idempotent, controller.create);
@@ -21,5 +27,14 @@ export function createBookingsRouter(
   );
   router.get('/bookings/:id', ...customer, idRequest, controller.get);
   router.get('/me/bookings', ...customer, listRequest, controller.listOwn);
+  if (canSimulate) {
+    router.post(
+      '/bookings/:id/payment/simulate',
+      writeLimiter,
+      ...customer,
+      idRequest,
+      controller.simulateCheckout,
+    );
+  }
   return router;
 }

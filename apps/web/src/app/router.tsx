@@ -4,6 +4,8 @@ import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { MyBookingsPage } from '@/features/bookings/pages/MyBookingsPage';
 import { TicketsPage } from '@/features/bookings/pages/TicketsPage';
+import { BookingStatusPage } from '@/features/checkout/pages/BookingStatusPage';
+import { CheckoutPage } from '@/features/checkout/pages/CheckoutPage';
 import { EventDetailPage } from '@/features/catalog/pages/EventDetailPage';
 import { EventListPage } from '@/features/catalog/pages/EventListPage';
 import { SeatMapPage } from '@/features/seats/pages/SeatMapPage';
@@ -30,6 +32,8 @@ export const routes: RouteObject[] = [
           { path: 'account', element: <AccountPage /> },
           { path: 'bookings', element: <MyBookingsPage /> },
           { path: 'bookings/:id/tickets', element: <TicketsPage /> },
+          { path: 'bookings/:id', element: <BookingStatusPage /> },
+          { path: 'checkout/:holdId', element: <CheckoutPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

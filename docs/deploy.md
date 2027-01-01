@@ -88,6 +88,12 @@ Render provides `PORT`. Vercel needs no variables.
    - Secret: the same value as in Render.
    - Events: `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`.
 
+The web app loads `checkout.razorpay.com`, so `apps/web/vercel.json` allows the Razorpay hosts in its Content Security Policy. If checkout stays blank, the browser console names the blocked host.
+
+To try a payment in test mode, choose UPI and enter `success@razorpay` or `failure@razorpay`.
+
+With `PAYMENT_PROVIDER=fake` the site runs in demo mode: any signed-in customer can complete a booking without paying.
+
 A sleeping server can miss deliveries. The checkout callback confirms normal payments, and the reconcile job (at boot and every 10 minutes) asks Razorpay about the rest.
 
 ## Redis (Render Key Value)

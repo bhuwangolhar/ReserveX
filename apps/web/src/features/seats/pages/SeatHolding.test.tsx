@@ -192,6 +192,20 @@ describe('holding seats', () => {
     expect(server.released).toBe(1);
   });
 
+  it('keeps the hold on the way to checkout, and shows it again on return', async () => {
+    const { router } = await open();
+    await holdSeat();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Proceed to payment' }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/checkout/${HOLD}`));
+    expect(server.released).toBe(0);
+
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole('region', { name: 'Your seats' })).toBeTruthy();
+    await act(() => router.navigate('/status'));
+    expect(server.released).toBe(1);
+  });
+
   it('releases when the tab is closed, with a request that outlives the page', async () => {
     const { fetchMock } = await open();
     await holdSeat();

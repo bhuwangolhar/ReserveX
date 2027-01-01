@@ -67,6 +67,7 @@ export function createRazorpayGateway({
 
   return {
     provider: 'razorpay',
+    publicKeyId: keyId,
 
     async createOrder({ amountPaise, receipt }) {
       const order = await call(orderResponse, '/orders', {

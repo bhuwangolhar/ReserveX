@@ -37,6 +37,10 @@ export interface PaymentSignature {
 
 export interface PaymentGateway {
   readonly provider: 'fake' | 'razorpay';
+  /** Safe to hand to the browser. Null when checkout needs none. */
+  readonly publicKeyId: string | null;
+  /** Fake provider only: stands in for the customer paying at checkout. */
+  simulateCheckout?(providerOrderId: string): { providerPaymentId: string; signature: string };
   createOrder(input: CreateOrderInput): Promise<PaymentOrder>;
   refund(input: RefundInput): Promise<ProviderRefund>;
   /** Every payment attempted on an order. */

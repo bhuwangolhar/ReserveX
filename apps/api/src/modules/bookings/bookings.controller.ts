@@ -18,6 +18,9 @@ export function createBookingsController(service: ReturnType<typeof createBookin
       const { limit, cursor } = listRequest.data(req).query;
       res.json(await service.listOwn(authUser(req).userId, limit, cursor));
     },
+    simulateCheckout: async (req: Request, res: Response): Promise<void> => {
+      res.json(await service.simulateCheckout(authUser(req).userId, idRequest.data(req).params.id));
+    },
     get: async (req: Request, res: Response): Promise<void> => {
       res.json(await service.get(authUser(req).userId, idRequest.data(req).params.id));
     },

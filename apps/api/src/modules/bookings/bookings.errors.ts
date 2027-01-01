@@ -22,3 +22,10 @@ export const invalidSignature = () =>
     code: ERROR_CODES.INVALID_SIGNATURE,
     message: 'The payment could not be verified',
   });
+
+export const bookingNotPayable = () =>
+  new AppError({
+    statusCode: 409,
+    code: ERROR_CODES.BOOKING_NOT_PAYABLE,
+    message: 'This booking is not waiting for a payment',
+  });
