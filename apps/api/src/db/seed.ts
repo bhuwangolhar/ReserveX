@@ -13,11 +13,13 @@ if (!adminPassword) {
   process.exit(1);
 }
 
+// Only for the demo: `npm run db:reset-demo` passes it.
+const reset = process.argv.includes('--reset');
 const pool = createPool({ connectionString: env.DATABASE_URL, max: 1, logger });
 
 try {
-  await seedDatabase(createDb(pool), { adminPassword });
-  logger.info('Database seeded');
+  await seedDatabase(createDb(pool), { adminPassword, reset });
+  logger.info(reset ? 'Demo data reset and seeded' : 'Database seeded');
 } catch (err) {
   logger.fatal({ err: toLogSafeError(err) }, 'Seeding failed');
   process.exitCode = 1;

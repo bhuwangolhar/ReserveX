@@ -86,4 +86,29 @@ describe('seedDatabase', () => {
     );
     expect(rows).toEqual([{ future: true, booked: 1 }]);
   });
+
+  // Last, because it replaces the data the tests above look at.
+  it('reset deletes what visitors wrote and keeps the migration history', async () => {
+    const migrations = async () => {
+      const { rows } = await database.pool.query<{ n: number }>(
+        'select count(*)::int as n from _prisma_migrations',
+      );
+      return rows[0]!.n;
+    };
+    const before = await migrations();
+    await database.pool.query(
+      `insert into users (email, password_hash, full_name, role)
+       values ('visitor@example.com', 'not-a-real-hash', 'A Visitor', 'customer')`,
+    );
+
+    await seedDatabase(database.db, { adminPassword: ADMIN_PASSWORD, reset: true });
+
+    await expect(counts()).resolves.toEqual(EXPECTED);
+    const { rows } = await database.pool.query(
+      'select (select count(*) from bookings)::int as bookings',
+    );
+    expect(rows[0]).toEqual({ bookings: 0 });
+    await expect(migrations()).resolves.toBe(before);
+    expect(before).toBeGreaterThan(0);
+  });
 });
