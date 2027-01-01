@@ -94,6 +94,9 @@ Checkout: hold seats, then **Proceed to payment**. With the fake provider a demo
 for Razorpay; with `PAYMENT_PROVIDER=razorpay` the test-mode Razorpay Checkout opens. The booking page
 polls until the payment is confirmed or refunded.
 
+Organizers get a **Dashboard**: draft an event, add shows with a price per section, publish, and see
+seats sold and revenue per show. Show times are entered and shown in IST.
+
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.
