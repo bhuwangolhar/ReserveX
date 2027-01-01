@@ -33,6 +33,9 @@ export const BOOKING_STATUSES = [
 ] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+export const TICKET_STATUSES = ['valid', 'used', 'void'] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+
 export const PAYMENT_PROVIDERS = ['razorpay', 'fake'] as const;
 export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 

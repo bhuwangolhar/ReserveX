@@ -87,6 +87,10 @@ a payment is applied once. A payment that arrives after the seats were taken is 
 `PAYMENT_PROVIDER=fake` (default) needs no account; [docs/deploy.md](docs/deploy.md) covers Razorpay
 test mode.
 
+A confirmed booking gets one ticket per seat with a signed QR code (**My bookings** in the web app),
+and an email with a link to it (locally in Mailpit). Until checkout exists, create one with
+`node --env-file=.env scripts/demo-ticket.mjs` (needs `FAKE_GATEWAY_SECRET` and a seeded database).
+
 ## API docs
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.

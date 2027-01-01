@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { authUser } from '../auth';
-import { createRequest, idRequest, verifyRequest } from './bookings.schemas';
+import { createRequest, idRequest, listRequest, verifyRequest } from './bookings.schemas';
 import type { createBookingsService } from './bookings.service';
 
 export function createBookingsController(service: ReturnType<typeof createBookingsService>) {
@@ -13,6 +13,10 @@ export function createBookingsController(service: ReturnType<typeof createBookin
     verifyPayment: async (req: Request, res: Response): Promise<void> => {
       const { params, body } = verifyRequest.data(req);
       res.json(await service.verifyPayment(authUser(req).userId, params.id, body));
+    },
+    listOwn: async (req: Request, res: Response): Promise<void> => {
+      const { limit, cursor } = listRequest.data(req).query;
+      res.json(await service.listOwn(authUser(req).userId, limit, cursor));
     },
     get: async (req: Request, res: Response): Promise<void> => {
       res.json(await service.get(authUser(req).userId, idRequest.data(req).params.id));

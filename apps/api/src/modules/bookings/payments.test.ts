@@ -161,7 +161,9 @@ describe('late payments', () => {
   it('confirms after the hold ran out if the seats are still free', async () => {
     const booking = await booked();
     await expireHold(booking);
-    await createJobHandlers({ db: database.db, logger })[HOLD_SWEEP_JOB]!({});
+    await createJobHandlers({ db: database.db, logger, qrSecret: env.QR_SECRET })[HOLD_SWEEP_JOB]!(
+      {},
+    );
 
     await verify(booking).expect(200);
 
@@ -211,7 +213,8 @@ describe('refunds and reconciliation', () => {
     await verify(booking).expect(200);
     await database.pool.query(`update refunds set created_at = now() - interval '2 minutes'`);
   }
-  const jobs = () => createJobHandlers({ db: database.db, logger, gateway });
+  const jobs = () =>
+    createJobHandlers({ db: database.db, logger, gateway, qrSecret: env.QR_SECRET });
 
   it('the sweeper sends a waiting refund once, and retries after a failure', async () => {
     await refundDue();
@@ -234,6 +237,7 @@ describe('refunds and reconciliation', () => {
       db: database.db,
       gateway,
       logger,
+      qrSecret: env.QR_SECRET,
       onSeatsChanged: () => Promise.resolve(),
     });
     const refund = { providerRefundId: 'rfnd_1', providerPaymentId: 'pay_1' };

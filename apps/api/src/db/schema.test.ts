@@ -6,6 +6,7 @@ import {
   PAYMENT_PROVIDERS,
   PAYMENT_STATUSES,
   REFUND_STATUSES,
+  TICKET_STATUSES,
   HOLD_STATUSES,
   SHOW_STATUSES,
   USER_ROLES,
@@ -157,6 +158,7 @@ describe('database constraints', () => {
     ['ck_payment_events_provider', PAYMENT_PROVIDERS],
     ['ck_payments_status', PAYMENT_STATUSES],
     ['ck_refunds_status', REFUND_STATUSES],
+    ['ck_tickets_status', TICKET_STATUSES],
   ])('keeps %s equal to the shared list', async (constraint, expected) => {
     const { rows } = await database.pool.query<{ definition: string }>(
       'select pg_get_constraintdef(oid) as definition from pg_constraint where conname = $1',

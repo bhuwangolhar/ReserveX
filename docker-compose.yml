@@ -25,6 +25,9 @@ x-api-env: &api-env
   SMTP_PORT: '1025'
   SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
   JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Add JWT_ACCESS_SECRET to .env}
+  QR_SECRET: ${QR_SECRET:?Add QR_SECRET to .env}
+  # Not WEB_URL: .env holds the dev server's address.
+  WEB_URL: http://localhost:8080
   REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
   AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-10}
 

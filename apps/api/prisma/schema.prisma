@@ -33,11 +33,13 @@ model User {
   createdAt    DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
 
-  events        Event[]
-  refreshTokens RefreshToken[]
-  seatHolds     SeatHold[]
+  checkedInTickets Ticket[]
+
+  events          Event[]
+  refreshTokens   RefreshToken[]
+  seatHolds       SeatHold[]
   idempotencyKeys IdempotencyKey[]
-  bookings      Booking[]
+  bookings        Booking[]
 
   @@map("users")
 }
@@ -170,9 +172,11 @@ model ShowSeat {
   pricePaise Int       @map("price_paise")
   updatedAt  DateTime  @default(dbgenerated("transaction_timestamp()")) @map("updated_at") @db.Timestamptz(6)
 
-  show Show      @relation(fields: [showId], references: [id], map: "fk_show_seats_show_id")
-  seat Seat      @relation(fields: [seatId], references: [id], map: "fk_show_seats_seat_id")
-  hold SeatHold? @relation(fields: [holdId], references: [id], onDelete: Restrict, map: "fk_show_seats_hold_id")
+  tickets Ticket[]
+
+  show         Show          @relation(fields: [showId], references: [id], map: "fk_show_seats_show_id")
+  seat         Seat          @relation(fields: [seatId], references: [id], map: "fk_show_seats_seat_id")
+  hold         SeatHold?     @relation(fields: [holdId], references: [id], onDelete: Restrict, map: "fk_show_seats_hold_id")
   booking      Booking?      @relation(fields: [bookingId], references: [id], onDelete: Restrict, map: "fk_show_seats_booking_id")
   bookingSeats BookingSeat[]
 
@@ -241,17 +245,19 @@ model IdempotencyKey {
 
 // One booking per hold. The partial index for the sweeper is in the SQL.
 model Booking {
-  id          String    @id(map: "pk_bookings") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  showId      String    @map("show_id") @db.Uuid
-  holdId      String    @unique(map: "uq_bookings_hold_id") @map("hold_id") @db.Uuid
-  status      String    @default("pending_payment") @map("status")
-  totalPaise  Int       @map("total_paise")
-  graceUntil  DateTime  @map("grace_until") @db.Timestamptz(6)
-  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(6)
-  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
-  createdAt   DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  id                String    @id(map: "pk_bookings") @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  showId            String    @map("show_id") @db.Uuid
+  holdId            String    @unique(map: "uq_bookings_hold_id") @map("hold_id") @db.Uuid
+  status            String    @default("pending_payment") @map("status")
+  totalPaise        Int       @map("total_paise")
+  graceUntil        DateTime  @map("grace_until") @db.Timestamptz(6)
+  confirmedAt       DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  ticketEmailSentAt DateTime? @map("ticket_email_sent_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
 
+  tickets   Ticket[]
   user      User          @relation(fields: [userId], references: [id], map: "fk_bookings_user_id")
   show      Show          @relation(fields: [showId], references: [id], map: "fk_bookings_show_id")
   hold      SeatHold      @relation(fields: [holdId], references: [id], map: "fk_bookings_hold_id")
@@ -328,4 +334,26 @@ model PaymentEvent {
   createdAt       DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
 
   @@map("payment_events")
+}
+
+// One live ticket per seat of a show: a partial unique index, hand-written in the migration.
+model Ticket {
+  id          String    @id(map: "pk_tickets") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId   String    @map("booking_id") @db.Uuid
+  showId      String    @map("show_id") @db.Uuid
+  seatId      String    @map("seat_id") @db.Uuid
+  status      String    @default("valid")
+  qrToken     String    @unique(map: "uq_tickets_qr_token") @map("qr_token")
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(6)
+  checkedInBy String?   @map("checked_in_by") @db.Uuid
+  createdAt   DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  booking  Booking  @relation(fields: [bookingId, showId], references: [id, showId], map: "fk_tickets_booking_id")
+  showSeat ShowSeat @relation(fields: [showId, seatId], references: [showId, seatId], map: "fk_tickets_show_id_seat_id")
+  checker  User?    @relation(fields: [checkedInBy], references: [id], map: "fk_tickets_checked_in_by")
+
+  @@index([bookingId, showId], map: "idx_tickets_booking_id")
+  @@index([showId, seatId], map: "idx_tickets_show_id_seat_id")
+  @@index([checkedInBy], map: "idx_tickets_checked_in_by")
+  @@map("tickets")
 }

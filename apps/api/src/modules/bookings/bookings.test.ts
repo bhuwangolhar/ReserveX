@@ -223,7 +223,8 @@ describe('POST /bookings', () => {
 });
 
 describe('a pending booking', () => {
-  const sweep = () => createJobHandlers({ db: database.db, logger })[HOLD_SWEEP_JOB]!({});
+  const sweep = () =>
+    createJobHandlers({ db: database.db, logger, qrSecret: env.QR_SECRET })[HOLD_SWEEP_JOB]!({});
 
   it('is cancelled when its hold is released', async () => {
     const hold = await held();

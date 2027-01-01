@@ -3,8 +3,9 @@ import { EnvValidationError, parseEnv } from './env';
 
 const DATABASE_URL = 'postgresql://user:pw@localhost:5432/app';
 const JWT_ACCESS_SECRET = 'unit-test-secret-at-least-32-characters';
+const QR_SECRET = 'unit-test-qr-secret-at-least-32-characters';
 const parse = (extra: NodeJS.ProcessEnv = {}) =>
-  parseEnv({ DATABASE_URL, JWT_ACCESS_SECRET, ...extra });
+  parseEnv({ DATABASE_URL, JWT_ACCESS_SECRET, QR_SECRET, ...extra });
 
 describe('parseEnv', () => {
   it('applies defaults when only DATABASE_URL is set', () => {
@@ -26,6 +27,8 @@ describe('parseEnv', () => {
       EMAIL_PROVIDER: 'fake',
       SMTP_PORT: 1025,
       JWT_ACCESS_SECRET,
+      QR_SECRET,
+      WEB_URL: 'http://localhost:5173',
       REFRESH_TOKEN_TTL_DAYS: 7,
       AUTH_RATE_LIMIT_MAX: 10,
       EMAIL_FROM: 'ReserveX <tickets@reservex.local>',
@@ -117,6 +120,12 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ DATABASE_URL })).toThrow(/JWT_ACCESS_SECRET: is required/);
     expect(() => parse({ JWT_ACCESS_SECRET: 'too-short' })).toThrow(/at least 32/);
     expect(() => parse({ JWT_ACCESS_SECRET: 'too-short' })).not.toThrow(/too-short/);
+  });
+
+  it('requires a long QR secret and an http web address', () => {
+    expect(() => parseEnv({ DATABASE_URL, JWT_ACCESS_SECRET })).toThrow(/QR_SECRET: is required/);
+    expect(() => parse({ QR_SECRET: 'too-short' })).toThrow(/QR_SECRET/);
+    expect(() => parse({ WEB_URL: 'ftp://example.com' })).toThrow(/WEB_URL/);
   });
 
   it('limits the pool size', () => {

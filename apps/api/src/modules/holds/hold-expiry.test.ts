@@ -121,7 +121,7 @@ describe.each([
   it('frees the seats when a short hold runs out', async () => {
     const jobs = createQueue();
     queues.push(jobs);
-    jobs.start(createJobHandlers({ db: database.db, logger }));
+    jobs.start(createJobHandlers({ db: database.db, logger, qrSecret: env.QR_SECRET }));
 
     await hold(seatIds.slice(0, 2), jobs);
     await expect(stored()).resolves.toEqual({ held: 2, holds: ['active'] });

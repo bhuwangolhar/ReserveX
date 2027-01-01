@@ -4,6 +4,8 @@ import {
   createBookingSchema,
   errorResponseSchema,
   idParamsSchema,
+  myBookingListSchema,
+  pageQuerySchema,
   verifyPaymentSchema,
 } from '@reservex/shared';
 import { z } from 'zod';
@@ -46,6 +48,19 @@ export function registerBookingPaths(registry: OpenAPIRegistry): void {
     summary: 'Your booking',
     request: { params: idParamsSchema },
     responses: { 200: booking('OK'), ...failures },
+  });
+  registry.registerPath({
+    ...common,
+    method: 'get',
+    path: '/api/v1/me/bookings',
+    summary: 'Your bookings, newest first',
+    request: { query: pageQuerySchema },
+    responses: {
+      200: { description: 'OK', ...jsonContent(myBookingListSchema) },
+      400: error('Invalid request'),
+      401: error('Not signed in'),
+      403: error('Not a customer'),
+    },
   });
   registry.registerPath({
     ...common,

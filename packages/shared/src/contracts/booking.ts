@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BOOKING_STATUSES, PAYMENT_PROVIDERS } from './domain';
+import { BOOKING_STATUSES, PAYMENT_PROVIDERS, TICKET_STATUSES } from './domain';
 
 // Strict: a price or a seat list from the client is rejected; both come from the hold (I4).
 export const createBookingSchema = z
@@ -48,3 +48,50 @@ export const bookingSchema = z
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;
 export type Booking = z.infer<typeof bookingSchema>;
+
+const showSummarySchema = z.object({
+  startsAt: z.iso.datetime(),
+  eventTitle: z.string(),
+  venueName: z.string(),
+  venueCity: z.string(),
+});
+
+export const myBookingSchema = z
+  .object({
+    id: z.uuid(),
+    status: z.enum(BOOKING_STATUSES),
+    totalPaise: z.int(),
+    createdAt: z.iso.datetime(),
+    show: showSummarySchema,
+    /** Seat labels such as "A12". */
+    seats: z.array(z.string()),
+  })
+  .meta({ id: 'MyBooking' });
+
+export const myBookingListSchema = z
+  .object({ items: z.array(myBookingSchema), nextCursor: z.string().nullable() })
+  .meta({ id: 'MyBookingList' });
+
+export const bookingTicketsSchema = z
+  .object({
+    bookingId: z.uuid(),
+    status: z.enum(BOOKING_STATUSES),
+    show: showSummarySchema.extend({ venueAddress: z.string() }),
+    /** Empty until the booking is confirmed. */
+    tickets: z.array(
+      z.object({
+        id: z.uuid(),
+        sectionName: z.string(),
+        rowLabel: z.string(),
+        seatNumber: z.int(),
+        status: z.enum(TICKET_STATUSES),
+        /** What the QR code holds. Whoever has it can enter. */
+        qrToken: z.string(),
+      }),
+    ),
+  })
+  .meta({ id: 'BookingTickets' });
+
+export type MyBooking = z.infer<typeof myBookingSchema>;
+export type MyBookingList = z.infer<typeof myBookingListSchema>;
+export type BookingTickets = z.infer<typeof bookingTicketsSchema>;

@@ -2,6 +2,8 @@ import type { RouteObject } from 'react-router';
 import { AccountPage } from '@/features/auth/pages/AccountPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
+import { MyBookingsPage } from '@/features/bookings/pages/MyBookingsPage';
+import { TicketsPage } from '@/features/bookings/pages/TicketsPage';
 import { EventDetailPage } from '@/features/catalog/pages/EventDetailPage';
 import { EventListPage } from '@/features/catalog/pages/EventListPage';
 import { SeatMapPage } from '@/features/seats/pages/SeatMapPage';
@@ -22,7 +24,14 @@ export const routes: RouteObject[] = [
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
       { path: 'status', element: <StatusPage /> },
-      { element: <RequireAuth />, children: [{ path: 'account', element: <AccountPage /> }] },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: 'account', element: <AccountPage /> },
+          { path: 'bookings', element: <MyBookingsPage /> },
+          { path: 'bookings/:id/tickets', element: <TicketsPage /> },
+        ],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

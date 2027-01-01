@@ -19,11 +19,17 @@ export function scheduleRefund(jobs: JobQueue, logger: Logger, refundId: string)
   });
 }
 
-export function createBookingJobs(dependencies: Omit<PaymentsDependencies, 'onRefundDue'>) {
+export function createBookingJobs(
+  dependencies: Omit<PaymentsDependencies, 'onRefundDue' | 'onConfirmed'>,
+) {
   const { db, logger } = dependencies;
   const bookings = createBookingsRepository(db);
-  // A refund found by a job is sent by the sweeper.
-  const payments = createPaymentsService({ ...dependencies, onRefundDue: () => undefined });
+  // Refunds and emails that come out of a job are sent by the sweeper.
+  const payments = createPaymentsService({
+    ...dependencies,
+    onRefundDue: () => undefined,
+    onConfirmed: () => undefined,
+  });
 
   const handlers: JobHandlers = {
     async [REFUND_JOB](data) {

@@ -1,4 +1,5 @@
 import type { Booking, BookingStatus, PaymentProvider } from '@reservex/shared';
+import type { Cursor } from '../../common/pagination';
 import type { DbExecutor } from '../../common/unit-of-work';
 import type { PaymentOrder } from '../../common/payments/payment-gateway';
 
@@ -24,6 +25,19 @@ interface BookingRow {
   provider: PaymentProvider | null;
   orderId: string | null;
   amountPaise: number | null;
+}
+
+export interface MyBookingRow {
+  id: string;
+  status: BookingStatus;
+  totalPaise: number;
+  createdAt: Date;
+  cursorTime: string;
+  startsAt: Date;
+  eventTitle: string;
+  venueName: string;
+  venueCity: string;
+  seats: string[];
 }
 
 /** bookings, booking_seats and payments. All times come from the database clock. */
@@ -94,6 +108,31 @@ export function createBookingsRepository(db: DbExecutor) {
                 currency: 'INR',
               },
       };
+    },
+
+    /** Newest first, one more than `limit` so the caller knows whether there is a next page. */
+    listOwn(userId: string, limit: number, after?: Cursor): Promise<MyBookingRow[]> {
+      return db.$queryRaw<MyBookingRow[]>`
+        select b.id,
+               case when b.status = 'pending_payment' and b.grace_until < now() then 'expired'
+                    else b.status end as status,
+               b.total_paise as "totalPaise", b.created_at as "createdAt",
+               to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+                 as "cursorTime",
+               s.starts_at as "startsAt", e.title as "eventTitle",
+               v.name as "venueName", v.city as "venueCity",
+               array(select se.row_label || se.seat_number
+                     from booking_seats bs join seats se on se.id = bs.seat_id
+                     where bs.booking_id = b.id order by se.y, se.x) as seats
+        from bookings b
+        join shows s on s.id = b.show_id
+        join events e on e.id = s.event_id
+        join venues v on v.id = s.venue_id
+        where b.user_id = ${userId}::uuid
+          and (${after?.t ?? null}::timestamptz is null
+               or (b.created_at, b.id) < (${after?.t ?? null}::timestamptz, ${after?.id ?? null}::uuid))
+        order by b.created_at desc, b.id desc
+        limit ${limit + 1}`;
     },
 
     /** Undefined unless the booking is this user's and the order is the booking's. */

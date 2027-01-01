@@ -3,16 +3,21 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/features/auth/session';
 
 const navLink =
-  'inline-flex min-h-11 items-center rounded-md px-3 text-sm aria-[current=page]:font-semibold';
+  'inline-flex min-h-11 items-center rounded-md px-2 text-sm whitespace-nowrap sm:px-3 aria-[current=page]:font-semibold';
 
 function AccountLink() {
   const { status } = useSession();
   if (status === 'restoring') return <Skeleton className="h-5 w-16" />;
   if (status === 'authenticated') {
     return (
-      <NavLink to="/account" className={navLink}>
-        Account
-      </NavLink>
+      <>
+        <NavLink to="/bookings" className={navLink}>
+          My bookings
+        </NavLink>
+        <NavLink to="/account" className={navLink}>
+          Account
+        </NavLink>
+      </>
     );
   }
   return (

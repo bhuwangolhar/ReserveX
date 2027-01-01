@@ -130,7 +130,9 @@ describe('Idempotency-Key', () => {
       `update idempotency_keys set expires_at = now() - interval '1 second' where key = 'key-000001'`,
     );
 
-    await createJobHandlers({ db: database.db, logger })[IDEMPOTENCY_CLEANUP_JOB]!({});
+    await createJobHandlers({ db: database.db, logger, qrSecret: env.QR_SECRET })[
+      IDEMPOTENCY_CLEANUP_JOB
+    ]!({});
 
     await expect(count('idempotency_keys')).resolves.toBe(1);
   });

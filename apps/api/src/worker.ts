@@ -1,4 +1,5 @@
 import { createRedisCacheStore } from './common/cache/redis-cache-store';
+import { createEmailSender } from './common/email/create-email-sender';
 import { createPaymentGateway } from './common/payments/create-payment-gateway';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
@@ -20,7 +21,15 @@ const pool = createPool({ connectionString: env.DATABASE_URL, max: env.DB_POOL_M
 const cache = env.CACHE_ENABLED ? createRedisCacheStore(env.REDIS_URL, logger) : undefined;
 const jobs = createJobQueue(env, logger);
 const gateway = createPaymentGateway(env);
-startJobProcessing(jobs, { db: createDb(pool), logger, cache, gateway });
+startJobProcessing(jobs, {
+  db: createDb(pool),
+  logger,
+  cache,
+  gateway,
+  email: createEmailSender(env, logger),
+  qrSecret: env.QR_SECRET,
+  webUrl: env.WEB_URL,
+});
 logger.info('Worker started');
 
 const shutdown = createShutdownHandler({
