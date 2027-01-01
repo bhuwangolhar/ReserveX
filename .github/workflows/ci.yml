@@ -88,6 +88,70 @@ jobs:
         continue-on-error: true
         run: npm audit --omit=dev
 
+  e2e:
+    name: Smoke test in a browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: reservex
+          POSTGRES_PASSWORD: reservex-ci-only
+          POSTGRES_DB: reservex
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U reservex -d reservex"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:8.10.4
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # A throwaway database that exists only for this job, so this is not a secret.
+      DATABASE_URL: postgresql://reservex:reservex-ci-only@localhost:5432/reservex
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Use the local-only settings
+        run: cp .env.example .env
+
+      - name: Smoke test
+        run: npm run test:e2e
+
+      - name: Keep the report of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            e2e/report
+            e2e/test-results
+          retention-days: 7
+
   docker:
     name: Build ${{ matrix.app }} image
     runs-on: ubuntu-24.04
@@ -109,7 +173,7 @@ jobs:
     name: CI passed
     # Must always run: a skipped required check would otherwise count as passing.
     if: ${{ always() }}
-    needs: [quality, docker]
+    needs: [quality, e2e, docker]
     runs-on: ubuntu-24.04
     steps:
       - name: Fail unless every job succeeded
