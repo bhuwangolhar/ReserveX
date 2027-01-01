@@ -25,6 +25,7 @@ export function createBookingsRouter(
     verifyRequest,
     controller.verifyPayment,
   );
+  router.post('/bookings/:id/cancel', writeLimiter, ...customer, idRequest, controller.cancel);
   router.get('/bookings/:id', ...customer, idRequest, controller.get);
   router.get('/me/bookings', ...customer, listRequest, controller.listOwn);
   if (canSimulate) {

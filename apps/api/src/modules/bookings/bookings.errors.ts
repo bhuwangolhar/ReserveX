@@ -29,3 +29,6 @@ export const bookingNotPayable = () =>
     code: ERROR_CODES.BOOKING_NOT_PAYABLE,
     message: 'This booking is not waiting for a payment',
   });
+
+export const notCancellable = (message: string) =>
+  new AppError({ statusCode: 409, code: ERROR_CODES.BOOKING_NOT_CANCELLABLE, message });

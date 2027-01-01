@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BOOKING_STATUSES, PAYMENT_PROVIDERS, TICKET_STATUSES } from './domain';
+import { BOOKING_STATUSES, PAYMENT_PROVIDERS, REFUND_STATUSES, TICKET_STATUSES } from './domain';
 
 // Strict: a price or a seat list from the client is rejected; both come from the hold (I4).
 export const createBookingSchema = z
@@ -68,6 +68,10 @@ export const myBookingSchema = z
     show: showSummarySchema,
     /** Seat labels such as "A12". */
     seats: z.array(z.string()),
+    /** Confirmed, and the cancellation window is still open. */
+    canCancel: z.boolean(),
+    /** Null when nothing is being paid back. */
+    refundStatus: z.enum(REFUND_STATUSES).nullable(),
   })
   .meta({ id: 'MyBooking' });
 
@@ -98,3 +102,20 @@ export const bookingTicketsSchema = z
 export type MyBooking = z.infer<typeof myBookingSchema>;
 export type MyBookingList = z.infer<typeof myBookingListSchema>;
 export type BookingTickets = z.infer<typeof bookingTicketsSchema>;
+
+// ---- Admin ----
+
+export const adminRefundSchema = z
+  .object({
+    bookingId: z.uuid(),
+    status: z.enum(BOOKING_STATUSES),
+    refundStatus: z.enum(REFUND_STATUSES).nullable(),
+  })
+  .meta({ id: 'AdminRefund' });
+
+export const eventCancellationSchema = z
+  .object({ eventId: z.uuid(), cancelledBookings: z.int() })
+  .meta({ id: 'EventCancellation' });
+
+export type AdminRefund = z.infer<typeof adminRefundSchema>;
+export type EventCancellation = z.infer<typeof eventCancellationSchema>;

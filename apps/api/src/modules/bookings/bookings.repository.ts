@@ -1,4 +1,10 @@
-import type { Booking, BookingStatus, PaymentProvider } from '@reservex/shared';
+import {
+  CANCELLATION_CUTOFF_HOURS,
+  type Booking,
+  type BookingStatus,
+  type PaymentProvider,
+  type RefundStatus,
+} from '@reservex/shared';
 import type { Cursor } from '../../common/pagination';
 import type { DbExecutor } from '../../common/unit-of-work';
 import type { PaymentOrder } from '../../common/payments/payment-gateway';
@@ -39,6 +45,8 @@ export interface MyBookingRow {
   venueName: string;
   venueCity: string;
   seats: string[];
+  canCancel: boolean;
+  refundStatus: RefundStatus | null;
 }
 
 /** bookings, booking_seats and payments. All times come from the database clock. */
@@ -126,7 +134,14 @@ export function createBookingsRepository(db: DbExecutor) {
                v.name as "venueName", v.city as "venueCity",
                array(select se.row_label || se.seat_number
                      from booking_seats bs join seats se on se.id = bs.seat_id
-                     where bs.booking_id = b.id order by se.y, se.x) as seats
+                     where bs.booking_id = b.id order by se.y, se.x) as seats,
+               (b.status = 'confirmed'
+                and s.starts_at - now()
+                    >= make_interval(hours => ${CANCELLATION_CUTOFF_HOURS}::int)
+                and not exists (select 1 from tickets t
+                                where t.booking_id = b.id and t.status = 'used')) as "canCancel",
+               (select r.status from refunds r join payments p on p.id = r.payment_id
+                where p.booking_id = b.id order by r.created_at desc limit 1) as "refundStatus"
         from bookings b
         join shows s on s.id = b.show_id
         join events e on e.id = s.event_id

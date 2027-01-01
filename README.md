@@ -38,6 +38,7 @@ The sign-in page also has a **Continue as demo customer** button. No real money 
 - Up to 6 seats held for 10 minutes with a countdown, released when you leave.
 - Razorpay Checkout in test mode, or a built-in fake gateway that needs no account.
 - One signed QR ticket per seat, **My bookings**, and an email with a link (Mailpit locally).
+- Cancel until 24 hours before the show for a full refund; an admin can refund a booking or cancel an event.
 - Organizer dashboard: create and publish events, add shows with section prices, see sales.
 - Email and password sign-in (argon2id, 15-minute access token, rotating refresh cookie).
 
@@ -113,6 +114,6 @@ None yet. Load-test numbers will be added after they have been run.
 
 ## Known limitations
 
-- No cancellation, self-service refunds or check-in scanner yet.
+- Refunds are for the whole booking only, and there is no check-in scanner yet.
 - Demo show dates are refreshed only when the seed is run again.
 - Free hosting sleeps when idle, and ticket email is not sent there.

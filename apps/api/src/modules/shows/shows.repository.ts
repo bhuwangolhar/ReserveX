@@ -46,6 +46,15 @@ export function createShowsRepository(db: DbExecutor) {
       return row!;
     },
 
+    /** Locks and cancels the shows that have not started. Repeating it returns the same ids. */
+    async cancelUpcoming(eventId: string): Promise<string[]> {
+      const rows = await db.$queryRaw<{ id: string }[]>`
+        update shows set status = 'cancelled', updated_at = now()
+        where event_id = ${eventId}::uuid and starts_at > now()
+        returning id`;
+      return rows.map((row) => row.id);
+    },
+
     async delete(id: string): Promise<void> {
       await db.priceTier.deleteMany({ where: { showId: id } });
       await db.show.delete({ where: { id }, select: { id: true } });
@@ -87,4 +96,14 @@ export async function findSaleState(
     where s.id = ${showId}::uuid
       and s.status in ('scheduled', 'on_sale', 'sold_out') and s.starts_at > now()`;
   return row;
+}
+
+/**
+ * Keeps the show from being cancelled until commit, and says whether it already is. Take it before
+ * any hold or booking lock: cancelling an event locks the show first.
+ */
+export async function lockShowForSale(db: DbExecutor, showId: string): Promise<boolean> {
+  const [row] = await db.$queryRaw<{ status: ShowStatus }[]>`
+    select status from shows where id = ${showId}::uuid for share`;
+  return row!.status === 'cancelled';
 }

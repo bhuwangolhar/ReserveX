@@ -44,3 +44,6 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 export const REFUND_STATUSES = ['pending', 'processed', 'failed'] as const;
 export type RefundStatus = (typeof REFUND_STATUSES)[number];
+
+/** A customer may cancel until this long before the show starts. */
+export const CANCELLATION_CUTOFF_HOURS = 24;

@@ -3,8 +3,9 @@ import { ErrorState } from '@/components/ErrorState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPaise, formatShowTime } from '@/lib/format';
+import { CancelBooking } from '../components/CancelBooking';
 import { useMyBookings } from '../hooks';
-import { STATUS_LABELS } from '../status';
+import { REFUND_LABELS, STATUS_LABELS } from '../status';
 
 export function MyBookingsPage() {
   const bookings = useMyBookings();
@@ -47,6 +48,9 @@ export function MyBookingsPage() {
                 Seats {booking.seats.join(', ')} · {formatPaise(booking.totalPaise)}
               </p>
               <p className="text-sm font-medium">{STATUS_LABELS[booking.status]}</p>
+              {booking.refundStatus && (
+                <p className="text-sm">{REFUND_LABELS[booking.refundStatus]}</p>
+              )}
               {booking.status === 'pending_payment' && (
                 <Link
                   to={`/bookings/${booking.id}`}
@@ -62,6 +66,11 @@ export function MyBookingsPage() {
                 >
                   View tickets
                 </Link>
+              )}
+              {booking.canCancel && (
+                <div>
+                  <CancelBooking booking={booking} />
+                </div>
               )}
             </li>
           ))}

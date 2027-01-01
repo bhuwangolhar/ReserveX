@@ -46,6 +46,12 @@ export async function releaseLockedHold(
   await createHoldsRepository(tx).markReleased(hold.id);
 }
 
+/** For a cancelled show: its held seats go free. */
+export async function releaseHoldsOfShows(tx: Transaction, showIds: string[]): Promise<void> {
+  const holdIds = await createHoldsRepository(tx).releaseForShows(showIds);
+  await createSeatHoldingRepository(tx).releaseHeld(holdIds);
+}
+
 /** The hold became a booking. */
 export function convertHold(tx: Transaction, holdId: string): Promise<void> {
   return createHoldsRepository(tx).markConverted(holdId);

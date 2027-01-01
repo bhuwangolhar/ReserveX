@@ -1,12 +1,16 @@
-import type { RefundStatus } from '@reservex/shared';
+import { CANCELLATION_CUTOFF_HOURS, type AdminRefund, type RefundStatus } from '@reservex/shared';
 import type { Logger } from 'pino';
+import { NotFoundError } from '../../common/errors/app-error';
 import { toLogSafeError } from '../../common/errors/log-safe-error';
 import type { PaymentGateway } from '../../common/payments/payment-gateway';
-import { createUnitOfWork } from '../../common/unit-of-work';
+import { createUnitOfWork, type Transaction } from '../../common/unit-of-work';
 import type { Database } from '../../db/client';
 import { convertHold, lockOwnedHold } from '../holds';
 import { createSeatHoldingRepository } from '../inventory';
-import { issueTickets } from '../tickets';
+import { lockShowForSale } from '../shows';
+import { hasUsedTicket, issueTickets } from '../tickets';
+import { notCancellable } from './bookings.errors';
+import { cancelConfirmed } from './cancellation';
 import { createPaymentsRepository } from './payments.repository';
 
 const TRANSACTION = { maxWait: 5_000, timeout: 10_000 };
@@ -62,7 +66,9 @@ export function createPaymentsService({
     }
 
     const outcome = await unitOfWork<{ refundId?: string; confirmed?: boolean }>(async (tx) => {
-      // Hold before booking: the order releasing uses, so the two cannot deadlock.
+      // Show, hold, booking: the order cancelling and releasing use, so none can deadlock.
+      const isShowCancelled = await lockShowForSale(tx, showId);
+      // Hold before booking.
       await lockOwnedHold(tx, order.userId, holdId);
       const repository = createPaymentsRepository(tx);
       const { booking, payment } = await repository.lock(order);
@@ -79,6 +85,10 @@ export function createPaymentsService({
         refundId: await repository.insertRefund(order.paymentId, order.amountPaise, reason),
       });
       if (booking.status === 'cancelled') return refund('booking_cancelled');
+      if (isShowCancelled) {
+        await repository.setBookingStatus(bookingId, 'failed');
+        return refund('event_cancelled');
+      }
 
       const seatIds = await repository.seatIds(bookingId);
       const booked = await createSeatHoldingRepository(tx).book({
@@ -104,11 +114,11 @@ export function createPaymentsService({
     }
   }
 
-  /** Safe to repeat: the refund id is the provider idempotency key. */
+  /** Safe to repeat: the provider sees the same idempotency key. */
   async function sendRefund(refundId: string): Promise<void> {
     const due = await payments.findRefundToSend(refundId);
     if (!due) return;
-    const result = await gateway.refund({ ...due, idempotencyKey: `refund-${refundId}` });
+    const result = await gateway.refund(due);
     await unitOfWork(async (tx) => {
       const repository = createPaymentsRepository(tx);
       await repository.saveProviderRefundId(refundId, result.providerRefundId);
@@ -121,9 +131,76 @@ export function createPaymentsService({
     });
   }
 
+  async function afterCancel(refundIds: string[], showIds: string[]): Promise<void> {
+    refundIds.forEach(onRefundDue);
+    for (const showId of showIds) await onSeatsChanged(showId);
+  }
+
   return {
     finalize,
     sendRefund,
+
+    /** By the customer, until the cut-off. Cancelling twice is not an error. */
+    async cancelOwn(userId: string, bookingId: string): Promise<void> {
+      const outcome = await unitOfWork(async (tx) => {
+        const booking = await createPaymentsRepository(tx).lockOwnForCancel(
+          userId,
+          bookingId,
+          CANCELLATION_CUTOFF_HOURS,
+        );
+        if (!booking) throw new NotFoundError('Booking not found');
+        if (booking.status === 'cancelled' || booking.status === 'refunded') return undefined;
+        if (booking.status !== 'confirmed') {
+          throw notCancellable('Only a confirmed booking can be cancelled');
+        }
+        if (!booking.isOpen) {
+          throw notCancellable(
+            `Cancellation closes ${String(CANCELLATION_CUTOFF_HOURS)} hours before the show`,
+          );
+        }
+        if (await hasUsedTicket(tx, bookingId)) {
+          throw notCancellable('A ticket of this booking has already been used');
+        }
+        const { refundIds } = await cancelConfirmed(tx, [bookingId], 'customer_cancelled');
+        return { refundIds, showIds: [booking.showId] };
+      }, TRANSACTION);
+      if (outcome) await afterCancel(outcome.refundIds, outcome.showIds);
+    },
+
+    /** By an admin, at any time. Also sends a rejected refund again. */
+    async refundBooking(bookingId: string): Promise<AdminRefund> {
+      const outcome = await unitOfWork<{ refundIds: string[]; showIds: string[] }>(async (tx) => {
+        const repository = createPaymentsRepository(tx);
+        const booking = await repository.lockForRefund(bookingId);
+        if (!booking) throw new NotFoundError('Booking not found');
+        if (booking.status === 'confirmed') {
+          const { refundIds } = await cancelConfirmed(tx, [bookingId], 'admin_refund');
+          return { refundIds, showIds: [booking.showId] };
+        }
+        if (booking.refund?.status === 'failed') {
+          await repository.resetFailedRefund(booking.refund.id);
+          return { refundIds: [booking.refund.id], showIds: [] };
+        }
+        if (booking.status !== 'cancelled' && booking.status !== 'refunded') {
+          throw notCancellable('There is nothing to refund');
+        }
+        return { refundIds: [], showIds: [] };
+      }, TRANSACTION);
+      await afterCancel(outcome.refundIds, outcome.showIds);
+
+      const after = await payments.lockForRefund(bookingId);
+      return { bookingId, status: after!.status, refundStatus: after!.refund?.status ?? null };
+    },
+
+    /** Every booking of these shows. The caller has cancelled and locked the shows. */
+    async cancelBookingsOfShows(tx: Transaction, showIds: string[]) {
+      const repository = createPaymentsRepository(tx);
+      await repository.cancelPendingForShows(showIds);
+      const confirmed = await repository.confirmedOfShows(showIds);
+      return cancelConfirmed(tx, confirmed, 'event_cancelled');
+    },
+
+    afterCancel,
 
     recordFailedAttempt(providerOrderId: string, reason: string): Promise<void> {
       return payments.markAttemptFailed(providerOrderId, reason);

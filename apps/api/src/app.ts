@@ -14,6 +14,7 @@ import type { PaymentGateway } from './common/payments/payment-gateway';
 import type { JobQueue } from './common/queue/job-queue';
 import type { Env } from './config/env';
 import type { Database } from './db/client';
+import { createAdminModule } from './modules/admin';
 import { createAuthGuards, createAuthModule } from './modules/auth';
 import { cancelBookingOfHold, createBookingsModule, createPayments } from './modules/bookings';
 import { createCatalogCache, createCatalogModule } from './modules/catalog';
@@ -106,6 +107,10 @@ export function createApp({
     );
     app.use('/api/v1', createTicketsModule(db, guards));
     app.use('/api/v1', createSalesModule(db, guards));
+    app.use(
+      '/api/v1',
+      createAdminModule({ db, payments, guards, writeLimiter, onEventChanged: onChange }),
+    );
     app.use(
       '/api/v1',
       createEventsModule({ db, guards, writeLimiter, countShows, onEventChanged: onChange }),

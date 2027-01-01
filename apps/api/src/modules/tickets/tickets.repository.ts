@@ -26,6 +26,18 @@ export function createTicketsRepository(db: DbExecutor) {
       await db.ticket.createMany({ data: tickets });
     },
 
+    async voidForBookings(bookingIds: string[]): Promise<void> {
+      await db.$executeRaw`
+        update tickets set status = 'void'
+        where booking_id = any(${bookingIds}::uuid[]) and status <> 'void'`;
+    },
+
+    async hasUsed(bookingId: string): Promise<boolean> {
+      const rows = await db.$queryRaw<unknown[]>`
+        select 1 from tickets where booking_id = ${bookingId}::uuid and status = 'used' limit 1`;
+      return rows.length > 0;
+    },
+
     /** With `userId`, only that user's booking is found. */
     async findBooking(bookingId: string, userId?: string): Promise<BookingDetailRow | undefined> {
       const [row] = await db.$queryRaw<BookingDetailRow[]>`

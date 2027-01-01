@@ -53,6 +53,13 @@ export function createEventsRepository(db: DbExecutor) {
       });
     },
 
+    /** By an admin, whoever owns it. False if there is no such event. */
+    async cancel(id: string): Promise<boolean> {
+      const changed = await db.$executeRaw`
+        update events set status = 'cancelled', updated_at = now() where id = ${id}::uuid`;
+      return changed === 1;
+    },
+
     async delete(id: string): Promise<void> {
       await db.event.delete({ where: { id }, select: { id: true } });
     },

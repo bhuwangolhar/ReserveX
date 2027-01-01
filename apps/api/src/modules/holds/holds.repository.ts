@@ -92,6 +92,15 @@ export function createHoldsRepository(db: DbExecutor) {
         update seat_holds h set status = 'expired' from due where h.id = due.id`;
     },
 
+    /** Ends every live hold on these shows and returns their ids. */
+    async releaseForShows(showIds: string[]): Promise<string[]> {
+      const rows = await db.$queryRaw<{ id: string }[]>`
+        update seat_holds set status = 'released'
+        where show_id = any(${showIds}::uuid[]) and status = 'active'
+        returning id`;
+      return rows.map((row) => row.id);
+    },
+
     async markConverted(holdId: string): Promise<void> {
       await db.$executeRaw`update seat_holds set status = 'converted' where id = ${holdId}::uuid`;
     },

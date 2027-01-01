@@ -14,6 +14,9 @@ export function createBookingsController(service: ReturnType<typeof createBookin
       const { params, body } = verifyRequest.data(req);
       res.json(await service.verifyPayment(authUser(req).userId, params.id, body));
     },
+    cancel: async (req: Request, res: Response): Promise<void> => {
+      res.json(await service.cancel(authUser(req).userId, idRequest.data(req).params.id));
+    },
     listOwn: async (req: Request, res: Response): Promise<void> => {
       const { limit, cursor } = listRequest.data(req).query;
       res.json(await service.listOwn(authUser(req).userId, limit, cursor));

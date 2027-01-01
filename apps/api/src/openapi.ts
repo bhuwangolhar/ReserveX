@@ -1,5 +1,6 @@
 import { registerHoldPaths } from './modules/holds';
 import { OpenApiGeneratorV31, OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
+import { registerAdminPaths } from './modules/admin';
 import { registerAuthPaths } from './modules/auth';
 import { registerBookingPaths } from './modules/bookings';
 import { registerCatalogPaths } from './modules/catalog';
@@ -20,6 +21,7 @@ export function buildOpenApiDocument() {
   registerEventPaths(registry);
   registerShowPaths(registry);
   registerSalesPaths(registry);
+  registerAdminPaths(registry);
   registerHoldPaths(registry);
   registerBookingPaths(registry);
   registerTicketPaths(registry);
