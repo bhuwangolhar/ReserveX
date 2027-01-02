@@ -4,8 +4,10 @@ import { toast } from '@/components/ui/toast';
 import { useMetadata } from '@/features/system/hooks';
 import { useIsSlow } from '@/lib/useIsSlow';
 import { useHealth } from '../hooks';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 export function StatusPage() {
+  usePageTitle('System status');
   const seed = useMetadata('seed.version');
   const { data, error, isPending, isError, isFetching, failureCount, refetch } = useHealth();
   const isRetrying = isFetching && failureCount > 0;
@@ -60,6 +62,7 @@ export function StatusPage() {
 
       {!isPending && (
         <Button
+          className="h-11"
           disabled={isFetching}
           onClick={() => {
             void checkAgain();

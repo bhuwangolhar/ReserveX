@@ -17,7 +17,7 @@ export function SeatLegend({ map }: { map: SeatMap }) {
         </li>
       ))}
       <li className="flex items-center gap-2">
-        <span aria-hidden="true" className="size-3 rounded-sm border border-neutral-400 bg-muted" />
+        <span aria-hidden="true" className="size-3 rounded-sm border border-neutral-500 bg-muted" />
         Taken
       </li>
       <li className="flex items-center gap-2">

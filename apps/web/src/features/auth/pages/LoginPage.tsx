@@ -13,8 +13,10 @@ import { TextField } from '../components/TextField';
 import { showServerError } from '../errors';
 import { useSession } from '../session';
 import { useRedirectTarget } from '../useRedirectTarget';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 export function LoginPage() {
+  usePageTitle('Sign in');
   const { status, signIn } = useSession();
   const { from } = useRedirectTarget();
   const {

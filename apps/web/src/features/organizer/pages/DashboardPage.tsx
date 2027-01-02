@@ -3,8 +3,10 @@ import { ErrorState } from '@/components/ErrorState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useOwnEvents } from '../hooks';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 export function DashboardPage() {
+  usePageTitle('Your events');
   const events = useOwnEvents();
   const items = events.data?.pages.flatMap((page) => page.items);
 

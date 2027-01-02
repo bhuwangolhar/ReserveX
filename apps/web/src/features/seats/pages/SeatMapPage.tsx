@@ -15,6 +15,7 @@ import { SeatLegend } from '../components/SeatLegend';
 import { SelectionBar } from '../components/SelectionBar';
 import { isMissing, useSeatMap, useShow } from '../hooks';
 import { useHold } from '../useHold';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -115,6 +116,7 @@ export function SeatMapPage() {
   const { id = '' } = useParams();
   const show = useShow(id);
   const seats = useSeatMap(id);
+  usePageTitle(show.data ? `Seats: ${show.data.event.title}` : 'Seats');
   // A slow background poll is not worth a banner; a failing one is.
   const isWaking = useIsWaking({
     active: seats.isFetching && (!seats.data || seats.failureCount > 0),

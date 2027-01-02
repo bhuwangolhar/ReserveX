@@ -9,10 +9,12 @@ import { EventCard } from '../components/EventCard';
 import { EventFiltersForm } from '../components/EventFiltersForm';
 import { parseFilters } from '../filters';
 import { useEvents } from '../hooks';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
 
 export function EventListPage() {
+  usePageTitle('Upcoming events');
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => parseFilters(params), [params]);
   const events = useEvents(filters);

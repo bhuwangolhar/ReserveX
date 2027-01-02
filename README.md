@@ -15,13 +15,23 @@ The sign-in page also has a **Continue as demo customer** button. No real money 
 
 ## Screenshots
 
-| Events                                                                                       | Seat map                                                                                     | Checkout                                                                              |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/events.png" width="240" alt="Event list with search and filters"> | <img src="docs/screenshots/seat-map.png" width="240" alt="Seat map with two seats selected"> | <img src="docs/screenshots/checkout.png" width="240" alt="Checkout with a countdown"> |
+Buying a ticket on a phone:
 
-| Ticket                                                                          | Organizer sales                                                                  |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/ticket.png" width="240" alt="Ticket with a QR code"> | <img src="docs/screenshots/sales.png" width="240" alt="Sales summary of a show"> |
+<img src="docs/screenshots/booking.gif" width="240" alt="Recording of picking seats, paying and getting the ticket">
+
+| Events                                                                                       | Event                                                                         | Seat map                                                                                     |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/events.png" width="240" alt="Event list with search and filters"> | <img src="docs/screenshots/event.png" width="240" alt="Event with its shows"> | <img src="docs/screenshots/seat-map.png" width="240" alt="Seat map with two seats selected"> |
+
+| Checkout                                                                              | Ticket                                                                          | My bookings                                                                  |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| <img src="docs/screenshots/checkout.png" width="240" alt="Checkout with a countdown"> | <img src="docs/screenshots/ticket.png" width="240" alt="Ticket with a QR code"> | <img src="docs/screenshots/bookings.png" width="240" alt="List of bookings"> |
+
+| Organizer sales                                                                  | Door check-in                                                                              |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| <img src="docs/screenshots/sales.png" width="240" alt="Sales summary of a show"> | <img src="docs/screenshots/check-in.png" width="240" alt="Check-in screen for door staff"> |
+
+To retake the pictures, run the app locally and then `npm run screenshots`.
 
 ## What this project demonstrates
 
@@ -42,6 +52,7 @@ The sign-in page also has a **Continue as demo customer** button. No real money 
 - Cancel until 24 hours before the show for a full refund; an admin can refund a booking or cancel an event.
 - Organizer dashboard: create and publish events, add shows with section prices, see sales.
 - Door check-in with the phone camera or a typed code; each ticket is admitted once.
+- Built for phones: one tab stop for the seat map with arrow keys, page titles and focus that follow navigation, loading, empty and error states.
 - Email and password sign-in (argon2id, 15-minute access token, rotating refresh cookie).
 
 ## Architecture

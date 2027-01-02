@@ -8,12 +8,14 @@ import { ApiError } from '@/lib/api-client';
 import { formatPaise, formatShowTime } from '@/lib/format';
 import { publishEvent } from '../api';
 import { useOwnerKey, useOwnEvent, useVenues } from '../hooks';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 const action = 'inline-flex min-h-11 items-center underline';
 
 export function ManageEventPage() {
   const { id = '' } = useParams();
   const event = useOwnEvent(id);
+  usePageTitle(event.data?.title ?? 'Event');
   const venues = useVenues();
   const queryClient = useQueryClient();
   const owner = useOwnerKey();

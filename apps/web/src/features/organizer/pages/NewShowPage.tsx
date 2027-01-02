@@ -12,6 +12,7 @@ import { createShow } from '../api';
 import { SelectField } from '../components/SelectField';
 import { useOwnerKey, useOwnEvent, useVenues } from '../hooks';
 import { showResolver, toShowInput, type ShowForm } from '../showForm';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 function Form({ event, venues }: { event: OrganizerEvent; venues: VenueList['items'] }) {
   const navigate = useNavigate();
@@ -109,6 +110,7 @@ function Form({ event, venues }: { event: OrganizerEvent; venues: VenueList['ite
 }
 
 export function NewShowPage() {
+  usePageTitle('Add show');
   const { id = '' } = useParams();
   const event = useOwnEvent(id);
   const venues = useVenues();
@@ -128,7 +130,9 @@ export function NewShowPage() {
           onRetry={() => void Promise.all([event.refetch(), venues.refetch()])}
         />
       ) : !event.data || !inCity ? (
-        <Skeleton className="h-64 w-full" />
+        <div role="status" aria-label="Loading venues">
+          <Skeleton className="h-64 w-full" />
+        </div>
       ) : inCity.length === 0 ? (
         <p>There is no venue in {event.data.city}.</p>
       ) : (

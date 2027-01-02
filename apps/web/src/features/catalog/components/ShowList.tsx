@@ -2,6 +2,7 @@ import type { EventDetail } from '@reservex/shared';
 import { Link } from 'react-router';
 import { buttonVariants } from '@/components/ui/button';
 import { formatPaise, formatShowTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 type Show = EventDetail['shows'][number];
 
@@ -29,7 +30,8 @@ export function ShowList({ shows }: { shows: Show[] }) {
           {show.status !== 'cancelled' && (
             <Link
               to={`/shows/${show.id}`}
-              className={buttonVariants({ variant: 'outline', className: 'h-11' })}
+              // cn() lets the variant's border replace the base transparent one.
+              className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}
             >
               View seats
             </Link>

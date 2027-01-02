@@ -16,6 +16,7 @@ import { createBooking, verifyPayment } from '../api';
 import { FakeCheckoutDialog } from '../components/FakeCheckoutDialog';
 import { payWithRazorpay } from '../razorpay';
 import { useFakeCheckout } from '../useFakeCheckout';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 const VERIFY_ATTEMPTS = 3;
 
@@ -182,6 +183,7 @@ function Payment({ hold, deadline }: { hold: Hold; deadline: number }) {
 }
 
 export function CheckoutPage() {
+  usePageTitle('Checkout');
   const { holdId = '' } = useParams();
   const { user } = useSession();
   const held = useQuery({
@@ -204,7 +206,14 @@ export function CheckoutPage() {
         </div>
       )}
 
-      {isMissing && <p>This hold was not found.</p>}
+      {isMissing && (
+        <p>
+          This hold was not found.{' '}
+          <Link to="/" className="underline">
+            Browse events
+          </Link>
+        </p>
+      )}
       {held.isError && !isMissing && !data && (
         <ErrorState message={held.error.message} onRetry={() => void held.refetch()} />
       )}

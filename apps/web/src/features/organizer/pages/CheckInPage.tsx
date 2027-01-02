@@ -11,6 +11,7 @@ import { formatShowTime } from '@/lib/format';
 import { checkInTicket } from '../api';
 import { QrScanner } from '../components/QrScanner';
 import { useSales } from '../hooks';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 /** After "Scan next", the ticket just handled may still be in front of the camera. */
 const SAME_CODE_PAUSE_MS = 3_000;
@@ -44,6 +45,7 @@ export function CheckInPage() {
   const { id = '' } = useParams();
   // The organizer's read of a show: it is a 404 for anyone else's.
   const show = useSales(id);
+  usePageTitle(show.data ? `Check in: ${show.data.event.title}` : 'Check in');
   const checkIn = useMutation({
     mutationFn: (qrToken: string) => checkInTicket({ showId: id, qrToken }),
   });
