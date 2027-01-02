@@ -74,6 +74,10 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Stress test (small run)
+        # Random concurrent bookings, then the SQL invariant checks. A fixed seed keeps the mix the same.
+        run: npm run stress -- --users 10 --operations 300 --seed 1
+
       - name: Check migrations match the schema
         # The tests have just migrated the test database, so any difference is a missing migration.
         working-directory: apps/api

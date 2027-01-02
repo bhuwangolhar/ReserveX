@@ -2,9 +2,9 @@ import { createDb, createPool } from '../db/client';
 import { getTestDatabaseUrl } from './database-url';
 import { buildSilentLogger } from './helpers';
 
-export function createTestDatabase() {
+export function createTestDatabase(connectionString = getTestDatabaseUrl()) {
   const pool = createPool({
-    connectionString: getTestDatabaseUrl(),
+    connectionString,
     max: 5,
     logger: buildSilentLogger(),
   });

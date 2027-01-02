@@ -199,6 +199,18 @@ export function createPaymentsRepository(db: DbExecutor) {
       return rows.map((row) => row.id);
     },
 
+    /**
+     * Whatever changes a refund's verdict must take this lock first. Finalizing locks the booking,
+     * then its payment; going the other way round deadlocks with it.
+     */
+    async lockBookingOfPayment(providerPaymentId: string): Promise<void> {
+      await db.$executeRaw`
+        select 1 from bookings
+        where id = (select booking_id from payments
+                    where provider_payment_id = ${providerPaymentId})
+        for update`;
+    },
+
     async saveProviderRefundId(refundId: string, providerRefundId: string): Promise<void> {
       await db.$executeRaw`
         update refunds set provider_refund_id = ${providerRefundId}, updated_at = now()
@@ -213,6 +225,7 @@ export function createPaymentsRepository(db: DbExecutor) {
       refund: { providerRefundId: string; providerPaymentId: string },
       status: RefundStatus,
     ): Promise<void> {
+      await this.lockBookingOfPayment(refund.providerPaymentId);
       const [row] = await db.$queryRaw<{ paymentId: string }[]>`
         update refunds r
         set status = ${status}, provider_refund_id = ${refund.providerRefundId}, updated_at = now()
