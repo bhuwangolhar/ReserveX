@@ -1,15 +1,17 @@
-import type { BookingTickets } from '@reservex/shared';
+import type { BookingTickets, CheckInInput, CheckInResult } from '@reservex/shared';
 import type { Logger } from 'pino';
 import type { EmailSender } from '../../common/email/email-sender';
 import { NotFoundError } from '../../common/errors/app-error';
 import { toLogSafeError } from '../../common/errors/log-safe-error';
 import type { Database } from '../../db/client';
 import { ticketEmail } from './tickets.email';
+import { invalidTicketCode, ticketAlreadyUsed, ticketVoid, wrongShow } from './tickets.errors';
 import { createTicketsRepository } from './tickets.repository';
+import { readQrToken } from './tickets.tokens';
 
 const BATCH = 50;
 
-export function createTicketsService(db: Database) {
+export function createTicketsService(db: Database, qrSecret: string) {
   const tickets = createTicketsRepository(db);
 
   return {
@@ -29,6 +31,23 @@ export function createTicketsService(db: Database) {
         },
         tickets: await tickets.list(bookingId),
       };
+    },
+
+    async checkIn(organizerId: string, { showId, qrToken }: CheckInInput): Promise<CheckInResult> {
+      // A forged code costs one HMAC and never reaches the database.
+      const ticketId = readQrToken(qrToken, qrSecret);
+      if (!ticketId) throw invalidTicketCode();
+
+      const admitted = await tickets.checkIn(ticketId, showId, organizerId);
+      if (admitted) {
+        const { usedAt, ...seat } = admitted;
+        return { ...seat, checkedInAt: usedAt.toISOString() };
+      }
+      const ticket = await tickets.findForOrganizer(ticketId, organizerId);
+      if (!ticket) throw new NotFoundError('Ticket not found');
+      if (ticket.showId !== showId) throw wrongShow(ticket.startsAt);
+      if (ticket.status === 'void') throw ticketVoid();
+      throw ticketAlreadyUsed(ticket.usedAt!);
     },
   };
 }
