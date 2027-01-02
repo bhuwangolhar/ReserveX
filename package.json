@@ -22,6 +22,7 @@
     "stress": "npm run stress -w @reservex/api --",
     "check:invariants": "npm run check:invariants -w @reservex/api",
     "load": "npm run load -w @reservex/api --",
+    "load:compare": "npm run load:compare -w @reservex/api",
     "test:e2e": "npm run build && playwright test -c e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

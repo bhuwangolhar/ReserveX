@@ -90,6 +90,18 @@ export function createSeatHoldingRepository(db: DbExecutor) {
       return rows.map((row) => row.seat_id);
     },
 
+    /**
+     * Which of these seats cannot be claimed right now. A plain read that locks nothing, used only
+     * to turn a request away early: claim() stays the one thing that takes a seat (I1).
+     */
+    async listTaken(showId: string, seatIds: string[]): Promise<string[]> {
+      const rows = await db.$queryRaw<{ seat_id: string }[]>`
+        select seat_id from show_seats
+        where show_id = ${showId}::uuid and seat_id = any(${seatIds}::uuid[])
+          and not (status = 'available' or (status = 'held' and held_until < now()))`;
+      return rows.map((row) => row.seat_id);
+    },
+
     /** How many of these ids are seats of this show at all. */
     async countInShow(showId: string, seatIds: string[]): Promise<number> {
       return db.showSeat.count({ where: { showId, seatId: { in: seatIds } } });

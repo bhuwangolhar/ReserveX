@@ -80,11 +80,19 @@ export function createHoldsService({
   return {
     /** All the seats or none of them: any failure rolls the whole transaction back. */
     async create(userId: string, showId: string, seatIds: string[]): Promise<Hold> {
-      const hold = await unitOfWork(async (tx) => {
-        const sale = await findSaleState(tx, showId);
-        if (!sale) throw new NotFoundError('Show not found');
-        if (!sale.isOpen) throw salesNotOpen(sale.salesOpenAt);
+      // Neither check locks anything, so neither needs the transaction.
+      const sale = await findSaleState(db, showId);
+      if (!sale) throw new NotFoundError('Show not found');
+      if (!sale.isOpen) throw salesNotOpen(sale.salesOpenAt);
+      // In a rush most requests name a seat that has already gone. One read turns them away
+      // without a transaction, a user lock or a row written and rolled back.
+      const taken = new Set(await createSeatHoldingRepository(db).listTaken(showId, seatIds));
+      // A buyer with a hold of their own goes on, to be told that instead: the seats may be theirs.
+      if (taken.size > 0 && !(await createHoldsRepository(db).findActiveId(userId, showId))) {
+        throw seatsUnavailable(seatIds.filter((id) => taken.has(id)));
+      }
 
+      const hold = await unitOfWork(async (tx) => {
         const holds = createHoldsRepository(tx);
         await holds.lockUser(userId);
         await holds.expireStale(userId, showId);

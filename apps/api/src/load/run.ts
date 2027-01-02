@@ -90,8 +90,10 @@ const { values: args } = parseArgs({
     label: { type: 'string', default: 'baseline' },
     only: { type: 'string' },
     duration: { type: 'string', default: '2m' },
+    pool: { type: 'string' },
   },
 });
+if (args.pool) stack.DB_POOL_MAX = args.pool;
 if (!/^[a-z0-9-]+$/.test(args.label)) throw new Error('--label takes a-z, 0-9 and dashes');
 const chosen = SCENARIOS.filter((scenario) => !args.only || scenario.name === args.only);
 if (chosen.length === 0) {

@@ -23,6 +23,7 @@
     "check:invariants": "tsx --env-file-if-exists=../../.env src/stress/check.ts",
     "preload": "prisma generate",
     "load": "tsx src/load/run.ts",
+    "load:compare": "tsx src/load/compare.ts",
     "pretest": "prisma generate",
     "test": "vitest run",
     "test:watch": "vitest",
