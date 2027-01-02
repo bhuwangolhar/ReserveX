@@ -111,6 +111,12 @@ Integration tests use a database named `reservex_test`. The browser test uses yo
 
 Swagger UI is at `/api/docs` and the OpenAPI document at `/api/openapi.json`.
 
+## Abuse controls
+
+Sliding-window limits, counted in Redis, and in the API process while Redis is away. Register and
+login are limited per IP address; holds, bookings, payments and check-in per signed-in user. A user
+can have three unpaid holds at once. None of this protects a seat: PostgreSQL does that.
+
 ## Measured results
 
 None yet. Load-test numbers will be added after they have been run.
@@ -118,6 +124,8 @@ None yet. Load-test numbers will be added after they have been run.
 ## Known limitations
 
 - Refunds are for the whole booking only.
+- Everyone using the demo customer shares one account, so also its rate limits and hold cap.
+- Login attempts are limited per IP address, not per account: there is no account lockout.
 - Check-in needs a connection, and a scan whose reply is lost shows as already used when repeated.
 - Demo show dates are refreshed only when the seed is run again.
 - Free hosting sleeps when idle, and ticket email is not sent there.

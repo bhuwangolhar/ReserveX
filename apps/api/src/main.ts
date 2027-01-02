@@ -5,6 +5,7 @@ import { createEmailSender } from './common/email/create-email-sender';
 import { createPaymentGateway } from './common/payments/create-payment-gateway';
 import { toLogSafeError } from './common/errors/log-safe-error';
 import { createLogger } from './common/logger';
+import { createRateLimitRedis } from './common/rate-limit/redis-client';
 import { createRedisReadiness } from './common/redis-readiness';
 import { createShutdownHandler } from './common/shutdown';
 import { loadEnvOrExit } from './config/load-env';
@@ -49,6 +50,8 @@ if (env.RUN_WORKER_IN_API || !env.REDIS_URL)
   });
 const redisReadiness = env.REDIS_URL ? createRedisReadiness(env.REDIS_URL, logger) : undefined;
 
+const rateLimitRedis = env.REDIS_URL ? createRateLimitRedis(env.REDIS_URL, logger) : undefined;
+
 const app = createApp({
   env,
   logger,
@@ -56,6 +59,7 @@ const app = createApp({
   jobs,
   gateway,
   ...(cache && { cache }),
+  ...(rateLimitRedis && { rateLimitRedis }),
   readinessChecks: [
     createDatabaseReadinessCheck(pool),
     ...(redisReadiness ? [redisReadiness.check] : []),
@@ -76,6 +80,7 @@ const shutdown = createShutdownHandler({
   cleanups: [
     async () => {
       redisReadiness?.close();
+      rateLimitRedis?.disconnect();
       // Jobs before the cache: a running one still drops cache entries.
       await jobs.close();
       cache?.close();

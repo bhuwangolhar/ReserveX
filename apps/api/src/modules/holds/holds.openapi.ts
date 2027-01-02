@@ -31,7 +31,7 @@ export function registerHoldPaths(registry: OpenAPIRegistry): void {
       201: { description: 'Held', ...jsonContent(holdSchema) },
       400: error('Invalid request'),
       ...failures,
-      409: error('SEATS_UNAVAILABLE, HOLD_ALREADY_ACTIVE or SALES_NOT_OPEN'),
+      409: error('SEATS_UNAVAILABLE, HOLD_ALREADY_ACTIVE, TOO_MANY_HOLDS or SALES_NOT_OPEN'),
       422: error('A seat is not part of this show, or IDEMPOTENCY_KEY_REUSED'),
       429: error('Too many requests'),
     },

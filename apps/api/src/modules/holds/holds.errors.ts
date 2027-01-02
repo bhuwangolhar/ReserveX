@@ -24,3 +24,11 @@ export const salesNotOpen = (salesOpenAt: Date) =>
     message: 'Booking for this show has not opened yet',
     details: { salesOpenAt: salesOpenAt.toISOString() },
   });
+
+export const tooManyHolds = (limit: number) =>
+  new AppError({
+    statusCode: 409,
+    code: ERROR_CODES.TOO_MANY_HOLDS,
+    message: `You can hold seats for ${String(limit)} shows at a time. Pay for or release one first.`,
+    details: { limit },
+  });

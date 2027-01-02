@@ -1,8 +1,8 @@
 import type { Router } from 'express';
 import type { Logger } from 'pino';
 import { createIdempotency } from '../../common/idempotency/idempotency';
-import { createRateLimiter } from '../../common/middleware/rate-limit';
 import type { JobQueue } from '../../common/queue/job-queue';
+import type { RateLimiterFactory } from '../../common/rate-limit/rate-limit';
 import type { PaymentGateway } from '../../common/payments/payment-gateway';
 import type { Transaction } from '../../common/unit-of-work';
 import type { Env } from '../../config/env';
@@ -55,6 +55,7 @@ interface BookingsModuleDependencies {
   guards: AuthGuards;
   logger: Logger;
   gateway: PaymentGateway;
+  limiter: RateLimiterFactory;
   onSeatsChanged: (showId: string) => Promise<void>;
 }
 
@@ -66,10 +67,11 @@ export function createBookingsModule({
   gateway,
   onSeatsChanged,
   payments,
+  limiter,
 }: BookingsModuleDependencies): Router {
   const service = createBookingsService({ db, gateway, logger, onSeatsChanged, payments });
   return createBookingsRouter(createBookingsController(service), {
-    writeLimiter: createRateLimiter(env.HOLD_RATE_LIMIT_MAX),
+    writeLimiter: limiter('bookings', env.HOLD_RATE_LIMIT_MAX, (req) => authUser(req).userId),
     customer: [guards.requireAuth, guards.requireRole('customer')],
     canSimulate: gateway.simulateCheckout !== undefined,
     idempotent: createIdempotency(db, (req) => authUser(req).userId),

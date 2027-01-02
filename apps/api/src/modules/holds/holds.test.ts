@@ -205,7 +205,7 @@ describe('POST /shows/:id/holds', () => {
     await hold(token, [seatIds[0]!]).expect(404);
   });
 
-  it('limits requests per client', async () => {
+  it('limits requests per user, not per address', async () => {
     const limited = createApp({
       env: buildTestEnv({ HOLD_RATE_LIMIT_MAX: 1 }),
       logger,
@@ -221,6 +221,14 @@ describe('POST /shows/:id/holds', () => {
     await send().expect(201);
     const res = await send().expect(429);
     expect(errorOf(res.body).code).toBe('RATE_LIMITED');
+
+    // Same address, another user: not affected.
+    await request(limited)
+      .post(`/api/v1/shows/${showId}/holds`)
+      .set('Authorization', await signedIn('ravi'))
+      .set('Idempotency-Key', crypto.randomUUID())
+      .send({ seatIds: [seatIds[1]] })
+      .expect(201);
   });
 });
 
@@ -319,5 +327,92 @@ describe('concurrency', () => {
 
     expect(results.filter((res) => res.status === 201)).toHaveLength(1);
     await expect(counts()).resolves.toEqual({ held: 1, active: 1 });
+  });
+});
+
+describe('the cap on holds per user', () => {
+  /** More shows of the fixture event, each with its own seats. Returns one seat per show. */
+  async function moreShows(count: number) {
+    return createUnitOfWork(database.db)(async (tx) => {
+      const { rows } = await database.pool.query<{ event_id: string; venue_id: string }>(
+        `select event_id, venue_id from shows where id = $1`,
+        [showId],
+      );
+      const shows = createShowsRepository(tx);
+      const ids = [];
+      for (let day = 2; day < count + 2; day += 1) {
+        const id = crypto.randomUUID();
+        const startsAt = new Date(Date.now() + day * 86_400_000);
+        await shows.create({
+          id,
+          eventId: rows[0]!.event_id,
+          venueId: rows[0]!.venue_id,
+          status: 'on_sale',
+          salesOpenAt: new Date(Date.now() - 60_000),
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 3_600_000),
+        });
+        const sections = await tx.section.findMany({ where: { venueId: rows[0]!.venue_id } });
+        for (const section of sections) await shows.setPrice(id, section.id, 500_00);
+        await generateShowInventory(tx, id);
+        ids.push(id);
+      }
+      return ids;
+    });
+  }
+
+  const firstSeat = async (show: string) => {
+    const { rows } = await database.pool.query<{ seat_id: string }>(
+      `select seat_id from show_seats where show_id = $1 limit 1`,
+      [show],
+    );
+    return rows[0]!.seat_id;
+  };
+
+  const activeHolds = async () => {
+    const { rows } = await database.pool.query<{ count: number }>(
+      `select count(*)::int as count from seat_holds where status = 'active'`,
+    );
+    return rows[0]!.count;
+  };
+
+  it('holds even when the requests for different shows arrive together', async () => {
+    const shows = [showId, ...(await moreShows(7))];
+    const seats = await Promise.all(shows.map(firstSeat));
+    const token = await signedIn('asha');
+
+    const results = await Promise.all(shows.map((show, n) => hold(token, [seats[n]!], show)));
+
+    expect(results.filter((res) => res.status === 201)).toHaveLength(3);
+    const refused = results.filter((res) => res.status === 409);
+    expect(refused).toHaveLength(5);
+    expect(refused.map((res) => errorOf(res.body).code)).toEqual(Array(5).fill('TOO_MANY_HOLDS'));
+    expect(await activeHolds()).toBe(3);
+    // A refused request claims no seat.
+    const { rows } = await database.pool.query(`select 1 from show_seats where status = 'held'`);
+    expect(rows).toHaveLength(3);
+  });
+
+  it('frees a place when a hold is released or runs out', async () => {
+    const shows = [showId, ...(await moreShows(4))];
+    const seats = await Promise.all(shows.map(firstSeat));
+    const token = await signedIn('asha');
+    const take = (n: number) => hold(token, [seats[n]!], shows[n]);
+
+    const first = holdSchema.parse((await take(0).expect(201)).body);
+    await take(1).expect(201);
+    await take(2).expect(201);
+    await take(3).expect(409);
+    // Another user has a count of their own.
+    await hold(await signedIn('ravi'), [seats[3]!], shows[3]).expect(201);
+
+    await release(token, first.id).expect(204);
+    await take(4).expect(201);
+
+    await database.pool.query(
+      `update seat_holds set expires_at = now() - interval '1 second' where show_id = $1`,
+      [shows[1]],
+    );
+    await take(0).expect(201);
   });
 });

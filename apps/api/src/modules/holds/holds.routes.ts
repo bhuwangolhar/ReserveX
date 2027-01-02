@@ -13,13 +13,14 @@ export function createHoldsRouter(
   const router = Router();
   router.post(
     '/shows/:id/holds',
-    writeLimiter,
     ...customer,
+    // After the guards: the limit is per signed-in user.
+    writeLimiter,
     createRequest,
     idempotent,
     controller.create,
   );
   router.get('/holds/:id', ...customer, idRequest, controller.get);
-  router.delete('/holds/:id', writeLimiter, ...customer, idRequest, controller.release);
+  router.delete('/holds/:id', ...customer, writeLimiter, idRequest, controller.release);
   return router;
 }

@@ -22,6 +22,7 @@ describe('parseEnv', () => {
       RUN_WORKER_IN_API: false,
       CACHE_ENABLED: true,
       HOLD_TTL_SECONDS: 600,
+      MAX_ACTIVE_HOLDS_PER_USER: 3,
       HOLD_RATE_LIMIT_MAX: 60,
       PAYMENT_PROVIDER: 'fake',
       EMAIL_PROVIDER: 'fake',

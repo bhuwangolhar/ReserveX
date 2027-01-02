@@ -17,22 +17,22 @@ export function createBookingsRouter(
   },
 ): Router {
   const router = Router();
-  router.post('/bookings', writeLimiter, ...customer, createRequest, idempotent, controller.create);
+  router.post('/bookings', ...customer, writeLimiter, createRequest, idempotent, controller.create);
   router.post(
     '/bookings/:id/payment/verify',
-    writeLimiter,
     ...customer,
+    writeLimiter,
     verifyRequest,
     controller.verifyPayment,
   );
-  router.post('/bookings/:id/cancel', writeLimiter, ...customer, idRequest, controller.cancel);
+  router.post('/bookings/:id/cancel', ...customer, writeLimiter, idRequest, controller.cancel);
   router.get('/bookings/:id', ...customer, idRequest, controller.get);
   router.get('/me/bookings', ...customer, listRequest, controller.listOwn);
   if (canSimulate) {
     router.post(
       '/bookings/:id/payment/simulate',
-      writeLimiter,
       ...customer,
+      writeLimiter,
       idRequest,
       controller.simulateCheckout,
     );
