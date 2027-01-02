@@ -69,6 +69,8 @@ flowchart LR
 
 A modular monolith: `routes → controller → service → repository → database`, and a module is imported only through its `index.ts`.
 
+[Architecture](docs/architecture.md) has the module graph, the hold → pay → confirm sequence and the booking state machine.
+
 ## Stack
 
 TypeScript (strict), Node.js 26, Express 5, Zod, PostgreSQL 18, Prisma 7 with raw SQL for locking, Redis, BullMQ, React, TanStack Query, Tailwind CSS, Vitest, Playwright, Docker, GitHub Actions.
@@ -77,6 +79,8 @@ TypeScript (strict), Node.js 26, Express 5, Zod, PostgreSQL 18, Prisma 7 with ra
 
 - [ADR-001: seat locking](docs/decisions/ADR-001-seat-locking.md)
 - [ADR-002: late, repeated and extra payments](docs/decisions/ADR-002-late-payments.md)
+- [ADR-003: idempotent holds and bookings](docs/decisions/ADR-003-idempotency.md)
+- [ADR-004: what Redis is for](docs/decisions/ADR-004-redis-role.md)
 - [Database conventions](docs/db-conventions.md) and [data model](docs/erd.md)
 - [Deployment on free tiers](docs/deploy.md)
 
