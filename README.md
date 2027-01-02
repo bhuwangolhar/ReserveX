@@ -126,6 +126,13 @@ no seat is sold twice, every confirmed booking has its seats and tickets, and ev
 either bought seats or has a refund. CI does a small run. `npm run check:invariants` runs the same
 checks on the database in `DATABASE_URL`.
 
+## Load tests
+
+`npm run load` needs Docker and [k6](https://grafana.com/docs/k6/latest/). It starts a separate,
+empty stack, runs browsing, a contested show and the full booking flow, checks the invariants after
+each, and writes the figures, the bottlenecks they point at, `pg_stat_statements` and query plans to
+`docs/load-tests/baseline.md`. The Docker memory limits apply; k6 runs on the host.
+
 ## Measured results
 
 None yet. Load-test numbers will be added after they have been run.

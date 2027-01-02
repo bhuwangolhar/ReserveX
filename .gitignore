@@ -151,3 +151,6 @@ backups/
 # Playwright output
 e2e/report
 e2e/test-results
+
+# Tokens and summaries of load test runs
+load/.data/

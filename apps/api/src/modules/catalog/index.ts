@@ -9,6 +9,7 @@ import { createCatalogService } from './catalog.service';
 
 export { createCatalogCache, type CatalogCache } from './catalog.cache';
 export { registerCatalogPaths } from './catalog.openapi';
+export { createCatalogRepository } from './catalog.repository';
 
 interface CatalogModuleDependencies {
   db: DbExecutor;

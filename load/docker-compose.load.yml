@@ -1,0 +1,14 @@
+# Added on top of docker-compose.yml by `npm run load`, which runs it as its own project
+# (reservex-load), with its own ports and an empty database.
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+  api:
+    environment:
+      # Reports how long requests waited for a database connection.
+      DB_POOL_STATS_INTERVAL_MS: '5000'

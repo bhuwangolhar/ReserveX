@@ -21,6 +21,8 @@
     "stress": "tsx src/stress/run.ts",
     "precheck:invariants": "prisma generate",
     "check:invariants": "tsx --env-file-if-exists=../../.env src/stress/check.ts",
+    "preload": "prisma generate",
+    "load": "tsx src/load/run.ts",
     "pretest": "prisma generate",
     "test": "vitest run",
     "test:watch": "vitest",

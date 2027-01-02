@@ -16,3 +16,4 @@ docs
 **/.env.*
 !**/.env.example
 e2e
+load
