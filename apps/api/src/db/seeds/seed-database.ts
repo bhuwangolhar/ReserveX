@@ -13,6 +13,8 @@ import { DEMO_USERS, SEED_EVENTS, SEED_SHOWS, SEED_VENUES } from './seed-data';
 
 export interface SeedOptions {
   adminPassword: string;
+  /** Deletes all data first, in the same transaction, so visitors never see an empty site. */
+  reset?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -69,7 +71,10 @@ async function seedShows(tx: Transaction, venues: Map<string, BuiltVenue>): Prom
 }
 
 /** Idempotent: safe to run any number of times. All or nothing. */
-export async function seedDatabase(db: Database, { adminPassword }: SeedOptions): Promise<void> {
+export async function seedDatabase(
+  db: Database,
+  { adminPassword, reset = false }: SeedOptions,
+): Promise<void> {
   // Hashing is slow on purpose, so it happens before the transaction opens.
   const hashes: Record<UserRole, string> = {
     customer: await hashPassword(DEMO_PASSWORD),
@@ -79,6 +84,9 @@ export async function seedDatabase(db: Database, { adminPassword }: SeedOptions)
 
   await createUnitOfWork(db)(
     async (tx) => {
+      const system = createSystemRepository(tx);
+      if (reset) await system.deleteAllData();
+
       const organizer = await seedUsers(tx, hashes);
 
       const venues = new Map<string, BuiltVenue>();
@@ -97,7 +105,7 @@ export async function seedDatabase(db: Database, { adminPassword }: SeedOptions)
       }
 
       await seedShows(tx, venues);
-      await createSystemRepository(tx).upsert('seed.version', '1');
+      await system.upsert('seed.version', '1');
     },
     // Far above Prisma's 5 s default: seeding a remote database takes many round trips.
     { maxWait: 15_000, timeout: 180_000 },

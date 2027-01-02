@@ -121,23 +121,80 @@ The free instance does not persist data and a workspace gets only one. Losing it
 
 Keep `RUN_MIGRATIONS_ON_BOOT=true`: nothing else applies migrations on deploy.
 
-## Rollback
+## Rollback (under 5 minutes)
 
-- **API:** Render, service, Events, roll back to an earlier deploy. Afterwards check that auto-deploy is still on.
-- **Web:** Vercel, project, Instant Rollback. Promote the latest deployment again once fixed.
-- **Database:** migrations only move forward (manual scripts are in `apps/api/prisma/down/`). Keep them backward compatible (add first, remove in a later release) so older code still runs.
+Roll back first, then fix. Check which side broke: `/api/health` and Render's logs for the API, the browser console for the web.
 
-## Backup (manual)
+**API (Render):**
 
-    New-Item -ItemType Directory -Force -Path backups | Out-Null
-    $url = Read-Host 'Neon direct owner string, as shown by Neon'
-    docker run --rm -v "${PWD}\backups:/backup" postgres:18.7 pg_dump --format=custom --file=/backup/reservex.dump $url
+1. Service, **Deploys**, click **Rollback** next to the last good deploy, then **Rollback to this deploy**.
+2. Wait for it to go live, then run `./scripts/smoke-deployed.ps1`.
+3. Merge the fix. Render turned auto-deploy **off** for the rollback: set it back to "After CI Checks Pass" in **Settings**, then deploy the latest commit.
 
-## Keep-alive plan (built in Step 35)
+A rollback applies that deploy's environment variables without saving them to the service. Free plan builds expire after 7 days, so an older deploy may offer no rollback. Then revert the commit instead:
 
-- Monday to Saturday, 10:00-17:00 IST (04:30-11:30 UTC): `GET /api/health` every 10 minutes.
-- Never ping `/api/ready`, because it wakes the database.
-- Demo reset at 09:50 IST, after a wake ping at 09:47.
+    git switch main; git pull
+    git switch -c revert/bad-change
+    git revert --no-edit <merged commit sha>
+    git push -u origin revert/bad-change
+
+Open and merge that pull request: CI runs and Render deploys it. This takes longer than a dashboard rollback.
+
+**Web (Vercel):** project page, **Instant Rollback**, confirm. Hobby offers only the previous deployment. New pushes no longer go live until you press **Manage** and promote the latest deployment.
+
+**Database:** a rollback does not undo migrations. Keep them backward compatible (add first, remove in a later release) so older code still runs. Manual down scripts are in `apps/api/prisma/down/`.
+
+## Nightly backup and demo reset
+
+`.github/workflows/nightly.yml` runs at 01:37 IST: it dumps the database, encrypts the dump, keeps it for 7 days as the artifact `reservex-backup`, and then **deletes all data and seeds the demo again**. If the backup fails, nothing is deleted.
+
+Repository secrets (Settings, Secrets and variables, Actions):
+
+| Secret              | Value                                                        |
+| ------------------- | ------------------------------------------------------------ |
+| NEON_DIRECT_URL     | direct string, role `neondb_owner`                           |
+| BACKUP_PASSPHRASE   | 20+ random characters; also keep it in your password manager |
+| SEED_ADMIN_PASSWORD | the admin password, 12+ characters                           |
+
+The repository is public, so anyone signed in to GitHub can download the artifact. The passphrase is what protects the email addresses and password hashes inside: generate it, never invent it. A lost passphrase means the backups cannot be opened.
+
+    node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+
+**Back up now** (before a risky release): Actions, "Nightly backup and demo reset", **Run workflow**, leave the reset box unticked.
+
+GitHub may start a scheduled run late or skip one, and it disables schedules in a public repository after 60 days without activity. Check the Actions tab now and then.
+
+## Restore
+
+Needs Docker Desktop running and Node 26. Download `reservex-backup` from the run page and unzip it into `backups/`.
+
+Prove the backup works, without touching anything hosted:
+
+    ./scripts/restore-backup.ps1 -File backups\reservex.dump.enc
+
+Replace the hosted database with the backup:
+
+    ./scripts/restore-backup.ps1 -File backups\reservex.dump.enc -Hosted
+
+It asks for the direct owner string and the word `RESTORE`, and restores in one transaction: a failure leaves the database as it was. Everything written after the backup is lost, and users may need to sign in again. A dump taken before a newer migration restores the older schema, so restart the API afterwards (Render, **Manual Deploy**, **Restart service**) to apply migrations again.
+
+## Keep-alive and uptime monitor
+
+[cron-job.org](https://cron-job.org) (free) calls the API on a schedule, so it is awake in working hours, and emails you when a call fails. Set the account time zone to **Asia/Kolkata**, then create two jobs for `https://api.reservex.bhuvangolhar.space/api/health`:
+
+| Job                 | Schedule (crontab)   | Email on failure |
+| ------------------- | -------------------- | ---------------- |
+| reservex-wake       | `47 9 * * 1-6`       | off              |
+| reservex-keep-alive | `*/10 10-16 * * 1-6` | on               |
+
+- The wake call is expected to time out (cron-job.org waits 30 s, waking takes about a minute). It still starts the server.
+- Awake from about 09:47 to 17:05, Monday to Saturday: well within the 750 free hours a month.
+- Never monitor `/api/ready`: it wakes the database. `/api/health` does not touch it.
+- Outside these hours nothing is monitored, on purpose: a monitor would keep the server awake.
+
+## Not used on free hosting
+
+A VPS setup would add Caddy headers and compression, log rotation, and container healthchecks and resource limits. Here the platforms run the containers and keep the logs, Render checks `/api/health`, and security headers come from `apps/web/vercel.json` (web) and helmet (API).
 
 ## Free-tier limits
 

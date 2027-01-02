@@ -1,0 +1,96 @@
+name: Nightly backup and demo reset
+
+on:
+  schedule:
+    # 20:07 UTC is 01:37 IST. GitHub may start it late, which is harmless at night.
+    - cron: '7 20 * * *'
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: Also delete all data and seed the demo again
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  HUSKY: '0'
+
+jobs:
+  backup:
+    name: Encrypted database backup
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          mkdir backups
+          docker run --rm -e DATABASE_URL -v "$PWD/backups:/backup" postgres:18.7 \
+            sh -c 'pg_dump --format=custom --file=/backup/reservex.dump "$DATABASE_URL"'
+          # A dump whose table of contents cannot be read cannot be restored.
+          docker run --rm -v "$PWD/backups:/backup" postgres:18.7 \
+            pg_restore --list /backup/reservex.dump > /dev/null
+
+      - name: Encrypt it
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          node apps/api/src/db/backup-crypto.ts encrypt backups/reservex.dump backups/reservex.dump.enc
+          rm -f backups/reservex.dump
+
+      # The repository is public, so anyone signed in to GitHub can download this file.
+      - name: Keep it for a week
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: reservex-backup
+          path: backups/reservex.dump.enc
+          if-no-files-found: error
+          retention-days: 7
+
+  reset:
+    name: Reset the demo data
+    needs: backup
+    if: ${{ github.event_name == 'schedule' || inputs.reset }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Delete all data and seed again
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+        run: |
+          # The settings check wants these two, but seeding never uses them.
+          JWT_ACCESS_SECRET="$(openssl rand -hex 32)" QR_SECRET="$(openssl rand -hex 32)" \
+            npm run db:reset-demo

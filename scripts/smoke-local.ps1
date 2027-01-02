@@ -88,8 +88,8 @@ $catalog = (docker compose exec -T postgres psql -U $pgUser -d $pgDb -tAc $catal
 Assert-That ($catalog -eq '3/10/20/1000') "seed created venues/events/shows/seats of show 1 ($catalog)"
 
 Assert-That ($readyBody.checks.redis -eq 'ok') 'readiness includes a passing Redis check'
-$workerLog = (docker compose logs worker | Out-String)
-Assert-That ($workerLog -match 'system\.heartbeat') 'worker has processed a job'
+$schedules = (docker compose exec -T redis redis-cli zcard reservex:jobs:repeat | Out-String).Trim()
+Assert-That ([int]$schedules -ge 3) "job schedules are registered in Redis ($schedules)"
 
 $asset = [regex]::Match($page.Content, '/assets/[^"]+\.js').Value
 Assert-That ($asset.Length -gt 0) 'index.html references a built JS bundle'

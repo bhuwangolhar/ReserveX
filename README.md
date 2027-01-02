@@ -11,7 +11,9 @@
 | Customer     | `customer@example.com`  | `demo-password-123` |
 | Organizer    | `organizer@example.com` | `demo-password-123` |
 
-The sign-in page also has a **Continue as demo customer** button. No real money moves: at payment choose UPI and enter `success@razorpay`. The demo runs on free hosting, so the first request after a quiet spell can take about a minute.
+The sign-in page also has a **Continue as demo customer** button. No real money moves: at payment choose UPI and enter `success@razorpay`.
+
+**Free hosting:** the server is kept awake Monday to Saturday, about 10:00 to 17:00 IST. At other times the first request can take about a minute while it wakes up. All demo data is reset every night.
 
 ## Screenshots
 
@@ -82,7 +84,7 @@ TypeScript (strict), Node.js 26, Express 5, Zod, PostgreSQL 18, Prisma 7 with ra
 - [ADR-003: idempotent holds and bookings](docs/decisions/ADR-003-idempotency.md)
 - [ADR-004: what Redis is for](docs/decisions/ADR-004-redis-role.md)
 - [Database conventions](docs/db-conventions.md) and [data model](docs/erd.md)
-- [Deployment on free tiers](docs/deploy.md)
+- [Deployment, backups and rollback](docs/deploy.md)
 
 ## Run locally
 
@@ -175,5 +177,5 @@ None yet. `npm run load:compare` writes them here from the reports in `docs/load
 - Everyone using the demo customer shares one account, so also its rate limits and hold cap.
 - Login attempts are limited per IP address, not per account: there is no account lockout.
 - Check-in needs a connection, and a scan whose reply is lost shows as already used when repeated.
-- Demo show dates are refreshed only when the seed is run again.
+- Demo data, including accounts and bookings made by visitors, is deleted and seeded again every night.
 - Free hosting sleeps when idle, and ticket email is not sent there.
