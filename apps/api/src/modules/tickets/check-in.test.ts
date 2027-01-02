@@ -13,6 +13,7 @@ import { createUnitOfWork } from '../../common/unit-of-work';
 import { createTestDatabase } from '../../test/database';
 import { createShowFixture } from '../../test/fixtures';
 import { buildSilentLogger, buildTestEnv } from '../../test/helpers';
+import { waitForLockWaiters } from '../../test/locks';
 import { signAccessToken } from '../auth';
 import { generateShowInventory } from '../inventory';
 import { createShowsRepository } from '../shows';
@@ -189,7 +190,7 @@ describe('POST /tickets/check-in', () => {
       await door.query(`update tickets set status = 'used', used_at = now()`);
 
       const cancelling = post(`/bookings/${bookingId}/cancel`, customer).then((res) => res);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await waitForLockWaiters(database.pool);
       await door.query('commit');
 
       expect((await cancelling).status).toBe(409);

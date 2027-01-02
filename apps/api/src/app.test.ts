@@ -132,10 +132,13 @@ describe('request logging', () => {
     const app = createApp({ env: buildTestEnv(), logger });
 
     await request(app).get('/api/health').expect(200);
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 50);
+    // A logged request after it: once that line is here, one for the health check would be too.
+    await request(app).get('/api/missing').expect(404);
+
+    await vi.waitFor(() => {
+      expect(lines.length).toBeGreaterThan(0);
     });
-    expect(lines).toHaveLength(0);
+    expect(lines.join('')).not.toContain('/api/health');
   });
 
   it('logs the proxy hop count but no client IPs or query strings', async () => {

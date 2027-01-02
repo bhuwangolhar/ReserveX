@@ -101,9 +101,12 @@ Stop the compose `api` container first if you run the API on your machine; both 
 ```bash
 docker compose up -d --wait postgres redis mailpit
 npm test                              # unit and integration tests
+npm run test:coverage                 # the API again, failing below the coverage floors
 npx playwright install chromium       # once
 npm run test:e2e                      # browse, hold, pay, ticket
 ```
+
+CI fails if coverage of holds, bookings or payments drops below the floors in `apps/api/vitest.config.ts`; `apps/api/coverage/index.html` shows the uncovered lines. Races are tested in one forced order each (`modules/holds/concurrency.test.ts`): a lock is taken from outside and released once the code is queued behind it. There are no sleeps to tune and CI does not retry failed tests.
 
 Integration tests use a database named `reservex_test`. The browser test uses your local database from `.env`, adds the demo data and one booking, and refuses to run against a hosted one.
 

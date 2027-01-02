@@ -71,8 +71,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Test
-        run: npm test
+      - name: Test the API, with coverage floors for holds, bookings and payments
+        run: npm run test:coverage
+
+      - name: Test the web app and shared package
+        run: npm test -w @reservex/web -w @reservex/shared --if-present
 
       - name: Stress test (small run)
         # Random concurrent bookings, then the SQL invariant checks. A fixed seed keeps the mix the same.
