@@ -136,6 +136,11 @@ each, and writes the figures, the bottlenecks they point at, `pg_stat_statements
 builds the table under Measured results. What was optimised, and what was left alone, is in
 [docs/performance.md](docs/performance.md).
 
+## Security
+
+Signed webhooks with a replay window, signed QR tickets, idempotency keys, server-side prices and
+logs without personal data. Each protection and its test: [docs/security.md](docs/security.md).
+
 ## Measured results
 
 <!-- prettier-ignore-start -->

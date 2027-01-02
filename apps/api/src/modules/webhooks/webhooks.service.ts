@@ -2,9 +2,15 @@ import type { Logger } from 'pino';
 import type { PaymentGateway } from '../../common/payments/payment-gateway';
 import type { Database } from '../../db/client';
 import type { PaymentsService } from '../bookings';
-import { invalidWebhook, invalidWebhookSignature } from './webhooks.errors';
+import { invalidWebhook, invalidWebhookSignature, staleWebhook } from './webhooks.errors';
 import { createWebhooksRepository } from './webhooks.repository';
 import { webhookBodySchema, type WebhookBody } from './webhooks.schemas';
+
+/**
+ * Razorpay retries for 24 hours and can replay on request for 7 days. Anything older than that was
+ * not sent by Razorpay now, whatever its signature says.
+ */
+const MAX_EVENT_AGE_MS = 8 * 24 * 3_600_000;
 
 export interface Delivery {
   rawBody: unknown;
@@ -77,6 +83,10 @@ export function createWebhooksService({
       }
       if (!eventId || eventId.length > 200) throw invalidWebhook();
       const body = parse(rawBody);
+      if (body.created_at && Date.now() - body.created_at * 1000 > MAX_EVENT_AGE_MS) {
+        logger.warn({ event: body.event }, 'Refused an old webhook event');
+        throw staleWebhook();
+      }
       const payment = body.payload.payment?.entity;
 
       const handled = await events.record({

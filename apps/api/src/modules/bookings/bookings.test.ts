@@ -139,6 +139,13 @@ describe('POST /bookings', () => {
     expect((await state()).bookings).toEqual([]);
   });
 
+  it('refuses a hold request that names a price', async () => {
+    const res = await post(`/shows/${showId}/holds`, { seatIds: [seatIds[0]!], pricePaise: 1 });
+
+    expect(res.status).toBe(400);
+    expect(codeOf(res.body)).toBe('VALIDATION_ERROR');
+  });
+
   it('replays a retry, and returns the same booking to a new key', async () => {
     const createOrder = vi.spyOn(gateway, 'createOrder');
     const hold = await held();

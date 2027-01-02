@@ -14,3 +14,10 @@ export const invalidWebhook = () =>
     code: ERROR_CODES.VALIDATION_ERROR,
     message: 'The webhook could not be read',
   });
+
+export const staleWebhook = () =>
+  new AppError({
+    statusCode: 400,
+    code: ERROR_CODES.VALIDATION_ERROR,
+    message: 'The webhook event is too old',
+  });

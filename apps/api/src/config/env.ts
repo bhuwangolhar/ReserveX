@@ -54,6 +54,8 @@ export const envSchema = z
     RAZORPAY_KEY_ID: optional(z.string().startsWith('rzp_test_', 'must be a test-mode key')),
     RAZORPAY_KEY_SECRET: optional(z.string().min(1)),
     RAZORPAY_WEBHOOK_SECRET: optional(z.string().min(16)),
+    // Set only while changing the secret, for a day.
+    RAZORPAY_WEBHOOK_SECRET_PREVIOUS: optional(z.string().min(16)),
     // Lets local scripts sign fake payments. Random when unset.
     FAKE_GATEWAY_SECRET: optional(z.string().min(16)),
     EMAIL_PROVIDER: z.enum(['fake', 'smtp']).default('fake'),
@@ -93,6 +95,14 @@ export const envSchema = z
         code: 'custom',
         path: [name],
         message: 'is required when PAYMENT_PROVIDER=razorpay',
+      });
+    }
+    // Sharing one would let whoever holds the webhook secret sign a payment callback, or back.
+    if (env.RAZORPAY_WEBHOOK_SECRET && env.RAZORPAY_WEBHOOK_SECRET === env.RAZORPAY_KEY_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['RAZORPAY_WEBHOOK_SECRET'],
+        message: 'must differ from RAZORPAY_KEY_SECRET',
       });
     }
   })

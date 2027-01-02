@@ -9,6 +9,7 @@ type GatewayEnv = Pick<
   | 'RAZORPAY_KEY_ID'
   | 'RAZORPAY_KEY_SECRET'
   | 'RAZORPAY_WEBHOOK_SECRET'
+  | 'RAZORPAY_WEBHOOK_SECRET_PREVIOUS'
   | 'FAKE_GATEWAY_SECRET'
 >;
 
@@ -19,6 +20,7 @@ export function createPaymentGateway(env: GatewayEnv): PaymentGateway {
       keyId: env.RAZORPAY_KEY_ID!,
       keySecret: env.RAZORPAY_KEY_SECRET!,
       webhookSecret: env.RAZORPAY_WEBHOOK_SECRET!,
+      previousWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET_PREVIOUS,
     });
   }
   const secret = env.FAKE_GATEWAY_SECRET;

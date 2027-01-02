@@ -90,6 +90,27 @@ describe('Idempotency-Key', () => {
     expect(codeOf(res.body)).toBe('IDEMPOTENCY_KEY_REUSED');
   });
 
+  it('refuses a hold key used again to create a booking', async () => {
+    const first = await hold('key-000001', [seatIds[0]!]).expect(201);
+
+    const res = await request(app)
+      .post('/api/v1/bookings')
+      .set('Authorization', token)
+      .set('Idempotency-Key', 'key-000001')
+      .send({ holdId: (first.body as { id: string }).id })
+      .expect(422);
+
+    expect(codeOf(res.body)).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('does not let an unauthenticated or invalid request use up a key', async () => {
+    await hold('key-000001', [seatIds[0]!], 'Bearer forged').expect(401);
+    await hold('key-000001', []).expect(400);
+    await hold('a'.repeat(201), [seatIds[0]!]).expect(400);
+
+    await expect(count('idempotency_keys')).resolves.toBe(0);
+  });
+
   it('keeps the keys of two users apart', async () => {
     await hold('key-000001', [seatIds[0]!]).expect(201);
     await hold('key-000001', [seatIds[1]!], await signedIn('ravi')).expect(201);

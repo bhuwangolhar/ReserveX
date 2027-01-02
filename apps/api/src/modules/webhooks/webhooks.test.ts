@@ -160,6 +160,32 @@ describe('POST /webhooks/razorpay', () => {
     expect(await events()).toEqual([]);
   });
 
+  it('changes nothing when a signed delivery is replayed under a new event id', async () => {
+    const booking = await booked();
+    const body = paymentEvent(booking, 'payment.captured');
+    await deliver(body, { id: 'evt_original' }).expect(200);
+
+    // The event id is a header, outside the signature: anyone replaying can change it.
+    await deliver(body, { id: 'evt_made_up' }).expect(200);
+
+    await expect(state()).resolves.toEqual(CONFIRMED);
+  });
+
+  it('refuses a correctly signed event that is older than any retry or replay', async () => {
+    const booking = await booked();
+    const at = (daysAgo: number) => ({
+      ...paymentEvent(booking, 'payment.captured'),
+      created_at: Math.floor(Date.now() / 1000) - daysAgo * 86_400,
+    });
+
+    await deliver(at(9)).expect(400);
+    await expect(events()).resolves.toHaveLength(0);
+    await expect(state()).resolves.toEqual(UNPAID);
+
+    await deliver(at(7)).expect(200);
+    await expect(state()).resolves.toEqual(CONFIRMED);
+  });
+
   it('keeps the confirmation when an older failure arrives afterwards', async () => {
     const booking = await booked();
 
